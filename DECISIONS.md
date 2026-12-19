@@ -7,3 +7,12 @@ This document logs design choices, trade-offs, and parameter tuning rationale ma
 - **TypeScript strictness**: Enabled `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, and `noImplicitReturns`. ESLint enforces `@typescript-eslint/no-explicit-any: error`.
 - **Vite base path**: Set `base: './'` (updated in M8 for GitHub Pages subpath compatibility if deployed under `/red-queen-coevolution/` or relative). Using `'./'` ensures assets resolve cleanly on both root domains and GitHub Pages project subpaths without breaking local preview.
 - **i18n**: All user-facing strings live in `src/i18n/en.ts` as a typed constant object (`I18nStrings`), allowing a drop-in Georgian (`ka.ts`) translation later.
+
+## M2: Core Simulation Engine
+- **Toroidal spatial hash**: Cell count is computed as `Math.floor(worldDim / maxVisionRadius)` and exact cell dimensions as `worldDim / cols` so grid cells tile the torus seamlessly with zero boundary artifacts.
+- **Size trade-off in predation**: Larger wolf `size` increases catch probability and catch radius (`wolfCatchRadius * wolf.size`) as well as energy capacity, at the cost of higher metabolism (`baseMetabolism * size + kMove * size * v^2`) and lower effective max speed (`speed / sqrt(size)`). Larger rabbit `size` increases energy capacity and resists wolf capture (`catchProb = clamp(base + slope * (wolf.size - rabbit.size))`), balanced against the same metabolic and speed penalties so realistic optima sit in the middle of `[0.6, 1.6]`.
+- **Attack cooldown**: After a failed catch attempt, a wolf incurs `wolfAttackCooldown` ticks before attempting another lunge, ensuring catch probability is evaluated per encounter rather than compounded every tick.
+- **Speed modulation**: Animals sprint at `1.0 × maxSpeed` when fleeing or chasing food, `0.85 × maxSpeed` when seeking a mate, and cruise at `0.65 × maxSpeed` while wandering.
+- **Tournament & roulette operators**:
+  - `tournamentSelect` samples `k` distinct candidates without replacement when `candidates.length >= k` (guaranteeing the global best is always selected when `k = population`) and with replacement when `candidates.length < k`.
+  - `rouletteSelect` uses exact fitness proportions when all fitnesses are strictly positive, and shifts all values by `(-min + 1e-6)` whenever `min <= 0` so weights are always strictly positive.
