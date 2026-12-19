@@ -23,13 +23,13 @@ export const PRESETS: readonly PresetDefinition[] = [
   {
     id: 'default',
     nameKey: 'presetDefault',
-    seed: 101,
+    seed: 606,
     apply: () => cloneConfig(DEFAULT_CONFIG),
   },
   {
     id: 'one-sided',
     nameKey: 'presetOneSided',
-    seed: 101,
+    seed: 606,
     apply: () => {
       const cfg = cloneConfig(DEFAULT_CONFIG);
       cfg.wolf.evolutionMode = 'evolving';
@@ -41,7 +41,7 @@ export const PRESETS: readonly PresetDefinition[] = [
   {
     id: 'roulette-collapse',
     nameKey: 'presetRoulette',
-    seed: 303,
+    seed: 808,
     apply: () => {
       const cfg = cloneConfig(DEFAULT_CONFIG);
       cfg.selectionOperator = 'roulette';
@@ -110,7 +110,7 @@ interface SimState {
   bumpUiVersion: () => void;
 }
 
-const initialSeed = 101;
+const initialSeed = 606;
 const initialConfig = cloneConfig(DEFAULT_CONFIG);
 const initialWorld = new World(initialConfig, initialSeed);
 

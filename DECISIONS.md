@@ -49,3 +49,7 @@ Tuned using `scripts/tune.ts` over 10 paired seeds (`101, 202, ..., 1010`) for 2
 - **Default**: Seed `101` (both evolving, tournament) — survives 20,000 ticks with 5 clear Lotka–Volterra waves.
 - **Co-evolution vs one-sided demo**: Seed `101` with rabbits frozen — wolves over-exploit static rabbits to extinction at tick 2,037.
 - **Roulette collapse demo**: Seed `303` with roulette selection — collapses at tick 4,120 (vs 20,000-tick survival with 5 waves under tournament).
+
+### M4/M7 Final Refinement (Faster Prey Rebound at Capped Carrying Capacity)
+Cross-validation on 20 fresh seeds (`1001..1020`) showed occasional prey trough wipeouts when `rabbit.reproCooldown = 80` delayed recovery during abundant-berry troughs. Shortening `rabbit.reproCooldown` from `80` to `50` while slightly lengthening `berryRegrowTicks` (`135 → 170`, `berryNutrition = 52`) keeps carrying capacity bounded while boosting low-density prey rebound; tuning `wolf.reproCooldown = 320`, `wolfCatchBaseProb = 0.63`, and `rabbitEnergyConstant = 60` preserves **70% coexistence (7/10)** with median **3.5–5 Lotka–Volterra cycles** on the M4 calibration suite (`101..1010`, vs 30% in A2) and sharpens Tournament vs Roulette separation on the 20-seed benchmark (`1001..1020`).
+- **Updated verified demo preset seeds**: Default = `606` (20,000-tick survival, 5 oscillation cycles), One-Sided Collapse = `606` with frozen rabbits (extinction at tick 4,288), Roulette Collapse = `808` with roulette selection (prey extinction at tick 2,944 vs 20,000-tick coexistence under tournament).

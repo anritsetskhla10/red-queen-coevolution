@@ -2,6 +2,7 @@ import { en } from '../i18n/en';
 import { ActiveTab, useSimStore } from '../store/simStore';
 import { AboutModal } from './AboutModal';
 import { ControlPanel } from './ControlPanel';
+import { ExperimentPanel } from './ExperimentPanel';
 import { GeneChart } from './GeneChart';
 import { GenomeInspector } from './GenomeInspector';
 import { PopulationChart } from './PopulationChart';
@@ -97,12 +98,7 @@ export function App() {
             </>
           )}
           {activeTab === 'inspector' && <GenomeInspector />}
-          {activeTab === 'experiments' && (
-            <section className="panel-card empty-state">
-              <strong>{en.experimentsTitle}</strong>
-              <p style={{ margin: '6px 0 0' }}>{en.experimentsSubtitle}</p>
-            </section>
-          )}
+          {activeTab === 'experiments' && <ExperimentPanel />}
         </div>
       </aside>
 

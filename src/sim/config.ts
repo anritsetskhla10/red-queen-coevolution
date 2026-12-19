@@ -127,18 +127,18 @@ export const DEFAULT_CONFIG: SimConfig = {
   initialWolves: 20,
   initialBerries: 150,
 
-  berryNutrition: 54,
-  berryRegrowTicks: 135,
+  berryNutrition: 52,
+  berryRegrowTicks: 170,
   berryRegrowJitter: 0.2,
   berryRadius: 9,
 
   wolfCatchRadius: 17.5,
-  wolfCatchBaseProb: 0.62,
+  wolfCatchBaseProb: 0.63,
   wolfCatchSizeSlope: 0.85,
   wolfCatchMinProb: 0.15,
   wolfCatchMaxProb: 0.96,
   wolfAttackCooldown: 10,
-  rabbitEnergyConstant: 58,
+  rabbitEnergyConstant: 60,
   rabbitEnergyFraction: 0.42,
 
   wanderJitter: 0.25,
@@ -159,7 +159,7 @@ export const DEFAULT_CONFIG: SimConfig = {
   deathFadeTicks: 24,
 
   wolf: {
-    baseMetabolism: 0.014,
+    baseMetabolism: 0.015,
     kMove: 0.048,
     kVision: 0.00055,
     baseCapacity: 260,
@@ -169,7 +169,7 @@ export const DEFAULT_CONFIG: SimConfig = {
     maxTurnRate: 0.19,
     reproThreshold: 0.82,
     reproCost: 120,
-    reproCooldown: 340,
+    reproCooldown: 320,
     bodyRadius: 10,
     evolutionMode: 'evolving',
     geneRanges: {
@@ -188,7 +188,7 @@ export const DEFAULT_CONFIG: SimConfig = {
     maxTurnRate: 0.22,
     reproThreshold: 0.64,
     reproCost: 40,
-    reproCooldown: 80,
+    reproCooldown: 50,
     bodyRadius: 7,
     evolutionMode: 'evolving',
     geneRanges: {
