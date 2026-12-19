@@ -16,3 +16,9 @@ This document logs design choices, trade-offs, and parameter tuning rationale ma
 - **Tournament & roulette operators**:
   - `tournamentSelect` samples `k` distinct candidates without replacement when `candidates.length >= k` (guaranteeing the global best is always selected when `k = population`) and with replacement when `candidates.length < k`.
   - `rouletteSelect` uses exact fitness proportions when all fitnesses are strictly positive, and shifts all values by `(-min + 1e-6)` whenever `min <= 0` so weights are always strictly positive.
+
+## M3: Reproduction, GA Modes & Metrics
+- **Energy conservation on reproduction**: In sexual reproduction, each parent pays `0.5 * reproCost` and the child receives `reproCost` (clamped to `child.maxEnergy`); in asexual fallback, the single parent pays `reproCost` only if `energy > reproCost + 1` so small animals never self-terminate on birth.
+- **Mate cooldown**: The selected mate receives `max(mate.reproCooldown, floor(0.5 * reproCooldown))` so one high-fitness individual cannot be drained repeatedly in a single tick.
+- **Spatial hash optimization**: `SpatialHash.queryRadiusInto` computes exact toroidal bounding-box cell indices `[minCol..maxCol] × [minRow..maxRow]` rather than symmetric `±ceil(r/cellW)` spans, reducing small-radius queries (eating/predation) from 9 cells to 1–2 cells while keeping exact brute-force equivalence.
+- **Extinction tracking**: Checked every single tick so `wolfExtinctionTick` and `rabbitExtinctionTick` record the exact first tick a species reaches count 0, independent of the 10-tick metrics sampling interval.

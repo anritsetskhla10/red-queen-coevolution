@@ -76,29 +76,32 @@ export class SpatialHash<T extends Positioned> {
     if (radius < 0) return out;
 
     const rSq = radius * radius;
-    const centerCol = this.colOf(x);
-    const centerRow = this.rowOf(y);
-    const colSpan = Math.ceil(radius / this.cellW);
-    const rowSpan = Math.ceil(radius / this.cellH);
+    const wx = wrapCoord(x, this.width);
+    const wy = wrapCoord(y, this.height);
 
-    const scanAllCols = colSpan * 2 + 1 >= this.cols;
-    const scanAllRows = rowSpan * 2 + 1 >= this.rows;
+    const rawMinCol = Math.floor((wx - radius) / this.cellW);
+    const rawMaxCol = Math.floor((wx + radius) / this.cellW);
+    const rawMinRow = Math.floor((wy - radius) / this.cellH);
+    const rawMaxRow = Math.floor((wy + radius) / this.cellH);
 
-    const minDy = scanAllRows ? 0 : -rowSpan;
-    const maxDy = scanAllRows ? this.rows - 1 : rowSpan;
-    const minDx = scanAllCols ? 0 : -colSpan;
-    const maxDx = scanAllCols ? this.cols - 1 : colSpan;
+    const scanAllCols = rawMaxCol - rawMinCol + 1 >= this.cols;
+    const scanAllRows = rawMaxRow - rawMinRow + 1 >= this.rows;
 
-    for (let dy = minDy; dy <= maxDy; dy++) {
-      const row = scanAllRows ? dy : ((centerRow + dy) % this.rows + this.rows) % this.rows;
+    const minRow = scanAllRows ? 0 : rawMinRow;
+    const maxRow = scanAllRows ? this.rows - 1 : rawMaxRow;
+    const minCol = scanAllCols ? 0 : rawMinCol;
+    const maxCol = scanAllCols ? this.cols - 1 : rawMaxCol;
+
+    for (let r = minRow; r <= maxRow; r++) {
+      const row = scanAllRows ? r : ((r % this.rows) + this.rows) % this.rows;
       const rowOffset = row * this.cols;
-      for (let dx = minDx; dx <= maxDx; dx++) {
-        const col = scanAllCols ? dx : ((centerCol + dx) % this.cols + this.cols) % this.cols;
+      for (let c = minCol; c <= maxCol; c++) {
+        const col = scanAllCols ? c : ((c % this.cols) + this.cols) % this.cols;
         const bucket = this.cells[rowOffset + col];
         for (let i = 0; i < bucket.length; i++) {
           const item = bucket[i];
-          const ddx = toroidalDelta(x, item.x, this.width);
-          const ddy = toroidalDelta(y, item.y, this.height);
+          const ddx = toroidalDelta(wx, item.x, this.width);
+          const ddy = toroidalDelta(wy, item.y, this.height);
           if (ddx * ddx + ddy * ddy <= rSq) {
             out.push(item);
           }

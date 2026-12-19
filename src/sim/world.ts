@@ -2,6 +2,19 @@ import { SteeringContext, SteeringOutput, computeSteering } from './behavior';
 import { SimConfig, Species, cloneConfig, getSpeciesConfig } from './config';
 import { Animal, BerryBush, DeathEvent } from './entities';
 import { Genome, clamp, cloneGenome, randomGenome } from './genome';
+import {
+  ExtinctionRecord,
+  MetricsSample,
+  computeSpeciesMetrics,
+  countAvailableBerries,
+} from './metrics';
+import {
+  computeFitness,
+  gaussianMutation,
+  rouletteSelect,
+  tournamentSelect,
+  uniformCrossover,
+} from './operators';
 import { SeededRng } from './rng';
 import { SpatialHash, toroidalDelta, wrapCoord } from './spatialHash';
 
@@ -12,6 +25,7 @@ export interface WorldStats {
   totalRabbitDeaths: number;
   asexualWolfBirths: number;
   asexualRabbitBirths: number;
+  asexualBirths: number;
   predationEvents: number;
   berriesEaten: number;
 }
@@ -37,8 +51,15 @@ export class World {
     totalRabbitDeaths: 0,
     asexualWolfBirths: 0,
     asexualRabbitBirths: 0,
+    asexualBirths: 0,
     predationEvents: 0,
     berriesEaten: 0,
+  };
+
+  metrics: MetricsSample[] = [];
+  extinction: ExtinctionRecord = {
+    wolfExtinctionTick: null,
+    rabbitExtinctionTick: null,
   };
 
   protected initialWolfPool: Genome[] = [];
@@ -46,7 +67,9 @@ export class World {
   protected nextEntityId = 1;
 
   private readonly scratchAnimals: Animal[] = [];
+  private readonly scratchCandidates: Animal[] = [];
   private readonly scratchBerries: BerryBush[] = [];
+  private readonly newborns: Animal[] = [];
   private readonly steeringOut: SteeringOutput = { heading: 0, vx: 0, vy: 0, speedMag: 0 };
   private steeringHeadings: Float64Array = new Float64Array(256);
   private steeringVx: Float64Array = new Float64Array(256);
@@ -62,9 +85,21 @@ export class World {
       this.config.wolf.geneRanges.visionRadius.max,
       this.config.rabbit.geneRanges.visionRadius.max,
     );
-    this.wolfGrid = new SpatialHash<Animal>(this.config.worldWidth, this.config.worldHeight, cellSize);
-    this.rabbitGrid = new SpatialHash<Animal>(this.config.worldWidth, this.config.worldHeight, cellSize);
-    this.berryGrid = new SpatialHash<BerryBush>(this.config.worldWidth, this.config.worldHeight, cellSize);
+    this.wolfGrid = new SpatialHash<Animal>(
+      this.config.worldWidth,
+      this.config.worldHeight,
+      cellSize,
+    );
+    this.rabbitGrid = new SpatialHash<Animal>(
+      this.config.worldWidth,
+      this.config.worldHeight,
+      cellSize,
+    );
+    this.berryGrid = new SpatialHash<BerryBush>(
+      this.config.worldWidth,
+      this.config.worldHeight,
+      cellSize,
+    );
 
     this.init();
   }
@@ -78,6 +113,11 @@ export class World {
     this.recentDeaths = [];
     this.initialWolfPool = [];
     this.initialRabbitPool = [];
+    this.metrics = [];
+    this.extinction = {
+      wolfExtinctionTick: null,
+      rabbitExtinctionTick: null,
+    };
 
     this.stats = {
       totalWolfBirths: 0,
@@ -86,6 +126,7 @@ export class World {
       totalRabbitDeaths: 0,
       asexualWolfBirths: 0,
       asexualRabbitBirths: 0,
+      asexualBirths: 0,
       predationEvents: 0,
       berriesEaten: 0,
     };
@@ -119,6 +160,8 @@ export class World {
 
     this.berryGrid.rebuild(this.berries);
     this.rebuildAnimalGrids();
+    this.checkExtinction();
+    this.recordMetricsSample();
   }
 
   protected createAnimal(
@@ -159,7 +202,9 @@ export class World {
       generation: options?.generation ?? 1,
       parentIds: options?.parentIds ?? [null, null],
       offspringCount: 0,
-      reproCooldown: options ? spCfg.reproCooldown : Math.floor(this.rng.range(0, spCfg.reproCooldown * 0.5)),
+      reproCooldown: options
+        ? spCfg.reproCooldown
+        : Math.floor(this.rng.range(0, spCfg.reproCooldown * 0.5)),
       attackCooldown: 0,
       wanderAngle: heading,
       birthTick: this.tick,
@@ -235,7 +280,7 @@ export class World {
     // 6. Wolves attempt predation on rabbits in catch radius
     this.resolvePredation();
 
-    // 7. Reproduction hook (implemented in M3)
+    // 7. Steady-state GA reproduction
     if (this.config.reproductionEnabled) {
       this.resolveReproduction();
     }
@@ -245,6 +290,12 @@ export class World {
 
     // 9. Keep spatial hashes synced for UI picking and next tick
     this.rebuildAnimalGrids();
+
+    // 10. Track extinction and periodic metrics samples
+    this.checkExtinction();
+    if (this.config.metricsInterval > 0 && this.tick % this.config.metricsInterval === 0) {
+      this.recordMetricsSample();
+    }
   }
 
   protected resolveBerryEating(): void {
@@ -277,7 +328,7 @@ export class World {
           berry.regrowDuration = duration;
           berry.regrowTimer = duration;
           this.stats.berriesEaten++;
-          break; // At most one berry per tick per rabbit
+          break;
         }
       }
     }
@@ -324,7 +375,6 @@ export class World {
       }
 
       if (target !== null) {
-        // Larger wolf increases catch probability; larger rabbit resists capture
         const catchProb = clamp(
           cfg.wolfCatchBaseProb + cfg.wolfCatchSizeSlope * (wolf.genome.size - target.genome.size),
           cfg.wolfCatchMinProb,
@@ -343,9 +393,126 @@ export class World {
     }
   }
 
-  /** Overridden / completed in M3 with steady-state GA reproduction. */
+  /**
+   * Steady-state Genetic Algorithm reproduction.
+   * Ready animals select a mate within visionRadius using tournament or roulette selection,
+   * or fall back to asexual cloning + mutation if no eligible mate is nearby.
+   * In 'frozen' mode, offspring draw directly from the species' initial genome pool.
+   */
   protected resolveReproduction(): void {
-    // No-op in M2 core engine; implemented in M3.
+    this.newborns.length = 0;
+    const cfg = this.config;
+    const getFitness = (candidate: Animal) => computeFitness(candidate, cfg);
+
+    for (let i = 0; i < this.animals.length; i++) {
+      const parent = this.animals[i];
+      if (parent.energy <= 0 || parent.reproCooldown > 0) continue;
+
+      const spCfg = getSpeciesConfig(cfg, parent.species);
+      if (parent.energy < spCfg.reproThreshold * parent.maxEnergy) continue;
+
+      const sameGrid = parent.species === 'wolf' ? this.wolfGrid : this.rabbitGrid;
+      sameGrid.queryRadiusInto(
+        parent.x,
+        parent.y,
+        parent.genome.visionRadius,
+        this.scratchAnimals,
+      );
+
+      // Candidates: same-species animals within visionRadius with energy >= 50% of repro threshold
+      this.scratchCandidates.length = 0;
+      const halfCost = spCfg.reproCost * 0.5;
+      for (let j = 0; j < this.scratchAnimals.length; j++) {
+        const cand = this.scratchAnimals[j];
+        if (cand.id === parent.id || cand.energy <= 0) continue;
+        const minCandEnergy = Math.max(0.5 * spCfg.reproThreshold * cand.maxEnergy, halfCost + 1);
+        if (cand.energy >= minCandEnergy) {
+          this.scratchCandidates.push(cand);
+        }
+      }
+
+      const pool = parent.species === 'wolf' ? this.initialWolfPool : this.initialRabbitPool;
+      let childGenome: Genome;
+      let childGeneration: number;
+      let parentIds: [number | null, number | null];
+      let childEnergy: number;
+
+      if (this.scratchCandidates.length > 0) {
+        // Sexual reproduction with GA selection
+        const mate =
+          cfg.selectionOperator === 'tournament'
+            ? tournamentSelect(this.scratchCandidates, getFitness, cfg.tournamentSize, this.rng)
+            : rouletteSelect(this.scratchCandidates, getFitness, this.rng);
+
+        if (spCfg.evolutionMode === 'frozen') {
+          childGenome = cloneGenome(this.rng.pick(pool));
+        } else {
+          const base = cfg.crossoverEnabled
+            ? uniformCrossover(parent.genome, mate.genome, this.rng)
+            : cloneGenome(this.rng.chance(0.5) ? parent.genome : mate.genome);
+          childGenome = gaussianMutation(base, parent.species, cfg, this.rng);
+        }
+
+        const paidParent = Math.min(halfCost, Math.max(0, parent.energy - 1));
+        const paidMate = Math.min(halfCost, Math.max(0, mate.energy - 1));
+        parent.energy -= paidParent;
+        mate.energy -= paidMate;
+        childEnergy = paidParent + paidMate;
+
+        parent.reproCooldown = spCfg.reproCooldown;
+        mate.reproCooldown = Math.max(mate.reproCooldown, Math.floor(spCfg.reproCooldown * 0.5));
+        parent.offspringCount++;
+        mate.offspringCount++;
+
+        childGeneration = Math.max(parent.generation, mate.generation) + 1;
+        parentIds = [parent.id, mate.id];
+      } else {
+        // Asexual fallback: parent must afford reproCost without starving itself immediately
+        if (parent.energy <= spCfg.reproCost + 1) continue;
+
+        if (spCfg.evolutionMode === 'frozen') {
+          childGenome = cloneGenome(this.rng.pick(pool));
+        } else {
+          childGenome = gaussianMutation(parent.genome, parent.species, cfg, this.rng);
+        }
+
+        parent.energy -= spCfg.reproCost;
+        childEnergy = spCfg.reproCost;
+        parent.reproCooldown = spCfg.reproCooldown;
+        parent.offspringCount++;
+
+        childGeneration = parent.generation + 1;
+        parentIds = [parent.id, null];
+
+        this.stats.asexualBirths++;
+        if (parent.species === 'wolf') {
+          this.stats.asexualWolfBirths++;
+        } else {
+          this.stats.asexualRabbitBirths++;
+        }
+      }
+
+      const angle = this.rng.range(-Math.PI, Math.PI);
+      const offset = spCfg.bodyRadius * 2;
+      const child = this.createAnimal(parent.species, childGenome, {
+        x: parent.x + Math.cos(angle) * offset,
+        y: parent.y + Math.sin(angle) * offset,
+        energy: childEnergy,
+        generation: childGeneration,
+        parentIds,
+      });
+
+      this.newborns.push(child);
+      if (parent.species === 'wolf') {
+        this.stats.totalWolfBirths++;
+      } else {
+        this.stats.totalRabbitBirths++;
+      }
+    }
+
+    for (let i = 0; i < this.newborns.length; i++) {
+      this.animals.push(this.newborns[i]);
+    }
   }
 
   protected cullDeadAnimals(): void {
@@ -373,11 +540,13 @@ export class World {
     }
     this.animals.length = writeIdx;
 
-    // Prune expired death fade-out markers
     const cutoffTick = this.tick - this.config.deathFadeTicks;
     if (this.recentDeaths.length > 0 && this.recentDeaths[0].tick < cutoffTick) {
       let firstAlive = 0;
-      while (firstAlive < this.recentDeaths.length && this.recentDeaths[firstAlive].tick < cutoffTick) {
+      while (
+        firstAlive < this.recentDeaths.length &&
+        this.recentDeaths[firstAlive].tick < cutoffTick
+      ) {
         firstAlive++;
       }
       this.recentDeaths.splice(0, firstAlive);
@@ -396,6 +565,45 @@ export class World {
         this.rabbitGrid.insert(animal);
       }
     }
+  }
+
+  protected checkExtinction(): void {
+    let wolfCount = 0;
+    let rabbitCount = 0;
+    for (let i = 0; i < this.animals.length; i++) {
+      if (this.animals[i].species === 'wolf') {
+        wolfCount++;
+      } else {
+        rabbitCount++;
+      }
+    }
+    if (wolfCount === 0 && this.extinction.wolfExtinctionTick === null) {
+      this.extinction.wolfExtinctionTick = this.tick;
+    }
+    if (rabbitCount === 0 && this.extinction.rabbitExtinctionTick === null) {
+      this.extinction.rabbitExtinctionTick = this.tick;
+    }
+  }
+
+  recordMetricsSample(): MetricsSample {
+    const wolf = computeSpeciesMetrics(this.animals, 'wolf', this.config);
+    const rabbit = computeSpeciesMetrics(this.animals, 'rabbit', this.config);
+    const sample: MetricsSample = {
+      tick: this.tick,
+      wolfCount: wolf.count,
+      rabbitCount: rabbit.count,
+      availableBerries: countAvailableBerries(this.berries),
+      wolf,
+      rabbit,
+      wolfBirths: this.stats.totalWolfBirths,
+      rabbitBirths: this.stats.totalRabbitBirths,
+      wolfDeaths: this.stats.totalWolfDeaths,
+      rabbitDeaths: this.stats.totalRabbitDeaths,
+      asexualWolfBirths: this.stats.asexualWolfBirths,
+      asexualRabbitBirths: this.stats.asexualRabbitBirths,
+    };
+    this.metrics.push(sample);
+    return sample;
   }
 
   /** Picks the closest animal within `radius` of world coordinates `(x, y)` using spatial hashes. */
@@ -437,6 +645,23 @@ export class World {
       if (this.animals[i].id === id) return this.animals[i];
     }
     return undefined;
+  }
+
+  getLatestMetrics(): MetricsSample {
+    if (this.metrics.length > 0) {
+      return this.metrics[this.metrics.length - 1];
+    }
+    return this.recordMetricsSample();
+  }
+
+  getSpeciesCounts(): { wolves: number; rabbits: number } {
+    let wolves = 0;
+    let rabbits = 0;
+    for (let i = 0; i < this.animals.length; i++) {
+      if (this.animals[i].species === 'wolf') wolves++;
+      else rabbits++;
+    }
+    return { wolves, rabbits };
   }
 
   private ensureSteeringCapacity(needed: number): void {

@@ -37,9 +37,11 @@ export function isInVisionCone(
   cosHalfAngle: number,
 ): boolean {
   if (distSq < 1e-8) return true;
-  const dist = Math.sqrt(distSq);
-  const dot = (dx * cosHeading + dy * sinHeading) / dist;
-  return dot >= cosHalfAngle;
+  const dot = dx * cosHeading + dy * sinHeading;
+  if (cosHalfAngle >= 0) {
+    return dot >= 0 && dot * dot >= cosHalfAngle * cosHalfAngle * distSq;
+  }
+  return dot >= 0 || dot * dot <= cosHalfAngle * cosHalfAngle * distSq;
 }
 
 /**
