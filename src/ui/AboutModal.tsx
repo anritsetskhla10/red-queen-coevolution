@@ -1,9 +1,19 @@
+import { useEffect } from 'react';
 import { en } from '../i18n/en';
 import { useSimStore } from '../store/simStore';
 
 export function AboutModal() {
   const showAboutModal = useSimStore((s) => s.showAboutModal);
   const setShowAboutModal = useSimStore((s) => s.setShowAboutModal);
+
+  useEffect(() => {
+    if (!showAboutModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAboutModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAboutModal, setShowAboutModal]);
 
   if (!showAboutModal) return null;
 
