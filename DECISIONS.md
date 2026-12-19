@@ -22,3 +22,30 @@ This document logs design choices, trade-offs, and parameter tuning rationale ma
 - **Mate cooldown**: The selected mate receives `max(mate.reproCooldown, floor(0.5 * reproCooldown))` so one high-fitness individual cannot be drained repeatedly in a single tick.
 - **Spatial hash optimization**: `SpatialHash.queryRadiusInto` computes exact toroidal bounding-box cell indices `[minCol..maxCol] × [minRow..maxRow]` rather than symmetric `±ceil(r/cellW)` spans, reducing small-radius queries (eating/predation) from 9 cells to 1–2 cells while keeping exact brute-force equivalence.
 - **Extinction tracking**: Checked every single tick so `wolfExtinctionTick` and `rabbitExtinctionTick` record the exact first tick a species reaches count 0, independent of the 10-tick metrics sampling interval.
+
+## M4: Ecosystem Balance & Parameter Tuning
+Tuned using `scripts/tune.ts` over 10 paired seeds (`101, 202, ..., 1010`) for 20,000 ticks each across three conditions:
+- **A1 (Co-evolution, Tournament)**: 7/10 (70%) coexistence, median coexistence 20,000 ticks, median **4** lagged predator–prey cycles (rabbit peak → delayed wolf peak), final diversity W/R = `0.067 / 0.103`.
+- **A2 (Wolves Evolving, Rabbits Frozen)**: 1/10 (10%) coexistence, median coexistence 6,682.5 ticks (6 rabbit extinctions, 3 wolf extinctions — predators over-exploit static prey).
+- **B2 (Co-evolution, Roulette)**: 2/10 (20%) coexistence, median coexistence 9,297.5 ticks, final diversity W/R = `0.035 / 0.081` (weaker rank pressure / offspring-count skew reduces wolf diversity by ~48% and destabilizes coexistence).
+
+### Final Tuned Constants (`src/sim/config.ts`)
+| Parameter | Wolf | Rabbit | Shared / Resource | Rationale |
+|---|---:|---:|---:|---|
+| `baseMetabolism` | `0.014` | `0.020` | — | Low resting burn gives wolves endurance through prey troughs without starving on Wave 1. |
+| `kMove` | `0.048` | `0.068` | — | Steep quadratic velocity cost (`kMove·size·|v|²`) keeps speed optima in the interior (wolf ~2.57, rabbit ~2.72) rather than maxing out. |
+| `kVision` | `0.00055` | `0.00082` | — | Keeps vision optima in mid-range (wolf ~117, rabbit ~89) instead of 180. |
+| `baseCapacity` | `260` | `125` | — | Scales with `size` so small animals face tighter energy margins after reproduction. |
+| `reproThreshold` | `0.82` | `0.64` | — | Prevents explosive first-wave wolf spikes while allowing rabbits to rebound from troughs. |
+| `reproCost` | `120` | `40` | — | Wolf requires ~1.5 kills to reproduce; penalizes ultra-tiny rabbits (`size → 0.6`), keeping rabbit `size` ~0.89 and wolf `size` ~1.14. |
+| `reproCooldown` | `340` | `80` | — | Sets natural predator–prey phase lag (~2,500–3,500 ticks per cycle). |
+| `maxTurnRate` | `0.19` | `0.22` | — | Rabbits stay slightly more agile when fleeing without becoming uncatchable. |
+| `maxAge` | `3400` | `2200` | — | Ensures steady generational turnover. |
+| `berryNutrition` / `berryRegrowTicks` | — | — | `54` / `135` (±20%) | Supports 150–225 peak rabbits and 35–65 peak wolves on 150 bushes. |
+| `wolfCatchRadius` / `wolfCatchBaseProb` / `wolfCatchSizeSlope` | — | — | `17.5` / `0.62` / `0.85` | Strong size leverage keeps both species' `size` in the interior of `[0.6, 1.6]`. |
+| `rabbitEnergyConstant` / `rabbitEnergyFraction` | — | — | `58` / `0.42` | Balances trophic energy transfer from prey to predator. |
+
+### Demo Preset Seeds Discovered
+- **Default**: Seed `101` (both evolving, tournament) — survives 20,000 ticks with 5 clear Lotka–Volterra waves.
+- **Co-evolution vs one-sided demo**: Seed `101` with rabbits frozen — wolves over-exploit static rabbits to extinction at tick 2,037.
+- **Roulette collapse demo**: Seed `303` with roulette selection — collapses at tick 4,120 (vs 20,000-tick survival with 5 waves under tournament).
