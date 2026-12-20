@@ -1,5 +1,9 @@
 import { SimConfig, cloneConfig } from './config';
-import { World } from './world';
+import evolvedFoxPoolData from './data/evolvedFoxPool.json';
+import evolvedRabbitPoolData from './data/evolvedRabbitPool.json';
+import { Genome } from './genome';
+import { computeEcologicalSummary } from './metrics';
+import { World, WorldOptions } from './world';
 
 /** Fixed tuning seed split (1..30). May be used for parameter calibration and pre-evolved pools. */
 export const TUNING_SEEDS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -8,6 +12,9 @@ export const TUNING_SEEDS: readonly number[] = Array.from({ length: 30 }, (_, i)
 export const EVAL_SEEDS: readonly number[] = Array.from({ length: 50 }, (_, i) => 10001 + i);
 
 const EVAL_SEED_SET: ReadonlySet<number> = new Set(EVAL_SEEDS);
+
+export const EVOLVED_FOX_POOL: readonly Genome[] = evolvedFoxPoolData.genomes as Genome[];
+export const EVOLVED_RABBIT_POOL: readonly Genome[] = evolvedRabbitPoolData.genomes as Genome[];
 
 /**
  * Throws an error if any evaluation seed is passed into a tuning workflow.
@@ -30,7 +37,10 @@ export interface ExperimentConditionSpec {
   label: string;
   shortLabel: string;
   color: string;
-  apply: (base: SimConfig) => SimConfig;
+  /** Optional tournament k metadata for Experiment B selection-pressure gradient chart. */
+  tournamentK?: number;
+  isRoulette?: boolean;
+  apply: (base: SimConfig) => { config: SimConfig; worldOptions?: WorldOptions };
 }
 
 export interface ExperimentRequest {
@@ -39,7 +49,8 @@ export interface ExperimentRequest {
   seedCount: number;
   baseSeed: number;
   tickLimit: number;
-  includeConditionA3?: boolean;
+  /** Optional explicit seed list overriding baseSeed + seedCount. */
+  seeds?: readonly number[];
 }
 
 export interface SeedRunSummary {
@@ -51,11 +62,18 @@ export interface SeedRunSummary {
   rabbitExtinctionTick: number | null;
   finalFoxCount: number;
   finalRabbitCount: number;
-  finalFoxDiversity: number;
-  finalRabbitDiversity: number;
-  finalCombinedDiversity: number;
+  minFoxCount: number;
+  minRabbitCount: number;
+  foxCV: number;
+  rabbitCV: number;
+  foxSpeedSlopePer1k: number | null;
+  foxVisionSlopePer1k: number | null;
+  rabbitSpeedSlopePer1k: number | null;
+  rabbitVisionSlopePer1k: number | null;
+  finalFoxDiversity: number | null;
+  finalRabbitDiversity: number | null;
+  finalEvolvingDiversity: number | null;
   ticksExecuted: number;
-  /** Sampled population counts aligned to curveTicks. */
   foxCurve: number[];
   rabbitCurve: number[];
 }
@@ -74,16 +92,33 @@ export interface ConditionAggregate {
   label: string;
   shortLabel: string;
   color: string;
+  tournamentK?: number;
+  isRoulette?: boolean;
+  foxEvolving: boolean;
+  rabbitEvolving: boolean;
   runCount: number;
+  extinctionCount: number;
   extinctionRatePct: number;
   foxExtinctions: number;
   rabbitExtinctions: number;
   coexistence: QuartileSummary;
   coexistenceValues: number[];
-  finalDiversity: QuartileSummary;
+  foxCV: QuartileSummary;
+  foxCVValues: number[];
+  rabbitCV: QuartileSummary;
+  rabbitCVValues: number[];
+  minFox: QuartileSummary;
+  minFoxValues: number[];
+  minRabbit: QuartileSummary;
+  minRabbitValues: number[];
+  finalDiversity: QuartileSummary | null;
   finalDiversityValues: number[];
-  finalFoxDiversityMedian: number;
-  finalRabbitDiversityMedian: number;
+  finalFoxDiversityMedian: number | null;
+  finalRabbitDiversityMedian: number | null;
+  foxSpeedSlopeMedian: number | null;
+  foxVisionSlopeMedian: number | null;
+  rabbitSpeedSlopeMedian: number | null;
+  rabbitVisionSlopeMedian: number | null;
   medianFoxCurve: number[];
   medianRabbitCurve: number[];
   runs: SeedRunSummary[];
@@ -95,15 +130,31 @@ export interface MannWhitneyResult {
   u2: number;
   z: number;
   pValue: number;
+  pAdjusted: number;
   n1: number;
   n2: number;
+}
+
+export interface FisherExactResult {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  oddsRatio: number;
+  pValue: number;
+  pAdjusted: number;
 }
 
 export interface PairwiseComparison {
   label: string;
   conditionA: string;
   conditionB: string;
+  extinctionFisher: FisherExactResult;
   coexistenceTest: MannWhitneyResult;
+  foxCVTest: MannWhitneyResult;
+  rabbitCVTest: MannWhitneyResult;
+  minFoxTest: MannWhitneyResult;
+  minRabbitTest: MannWhitneyResult;
   diversityTest: MannWhitneyResult;
 }
 
@@ -127,12 +178,9 @@ export interface ExperimentProgress {
   ticksPerSec: number;
 }
 
-export function buildExperimentConditions(
-  experimentId: ExperimentId,
-  includeConditionA3 = false,
-): ExperimentConditionSpec[] {
+export function buildExperimentConditions(experimentId: ExperimentId): ExperimentConditionSpec[] {
   if (experimentId === 'experimentA') {
-    const conditions: ExperimentConditionSpec[] = [
+    return [
       {
         id: 'A1_both_evolving',
         label: 'A1: Both Evolving',
@@ -141,68 +189,169 @@ export function buildExperimentConditions(
         apply: (base) => {
           const cfg = cloneConfig(base);
           cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
           cfg.fox.evolutionMode = 'evolving';
           cfg.rabbit.evolutionMode = 'evolving';
-          return cfg;
+          return { config: cfg };
         },
       },
       {
         id: 'A2_rabbits_frozen',
-        label: 'A2: Foxes Evolving / Rabbits Frozen',
-        shortLabel: 'A2 R-Frozen',
+        label: 'A2: Foxes Evolving / Rabbits Frozen (Random)',
+        shortLabel: 'A2 R-Rand',
         color: '#f97316',
         apply: (base) => {
           const cfg = cloneConfig(base);
           cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
           cfg.fox.evolutionMode = 'evolving';
           cfg.rabbit.evolutionMode = 'frozen';
-          return cfg;
+          return { config: cfg };
         },
       },
-    ];
-    if (includeConditionA3) {
-      conditions.push({
+      {
         id: 'A3_foxes_frozen',
-        label: 'A3: Rabbits Evolving / Foxes Frozen',
-        shortLabel: 'A3 F-Frozen',
+        label: 'A3: Rabbits Evolving / Foxes Frozen (Random)',
+        shortLabel: 'A3 F-Rand',
         color: '#a78bfa',
         apply: (base) => {
           const cfg = cloneConfig(base);
           cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
           cfg.fox.evolutionMode = 'frozen';
           cfg.rabbit.evolutionMode = 'evolving';
-          return cfg;
+          return { config: cfg };
         },
-      });
-    }
-    return conditions;
+      },
+      {
+        id: 'A4_evolved_foxes_frozen',
+        label: 'A4: Rabbits Evolving / Foxes Frozen (Pre-evolved)',
+        shortLabel: 'A4 F-Evol',
+        color: '#f43f5e',
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
+          cfg.fox.evolutionMode = 'frozen';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return {
+            config: cfg,
+            worldOptions: { customFrozenPools: { fox: EVOLVED_FOX_POOL } },
+          };
+        },
+      },
+      {
+        id: 'A5_evolved_rabbits_frozen',
+        label: 'A5: Foxes Evolving / Rabbits Frozen (Pre-evolved)',
+        shortLabel: 'A5 R-Evol',
+        color: '#22c55e',
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'frozen';
+          return {
+            config: cfg,
+            worldOptions: { customFrozenPools: { rabbit: EVOLVED_RABBIT_POOL } },
+          };
+        },
+      },
+    ];
   }
 
+  if (experimentId === 'experimentB') {
+    return [
+      {
+        id: 'B1_tournament_k3',
+        label: 'B1: Tournament (k = 3)',
+        shortLabel: 'Tourn k=3',
+        color: '#38bdf8',
+        tournamentK: 3,
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return { config: cfg };
+        },
+      },
+      {
+        id: 'B2_roulette',
+        label: 'B2: Roulette Wheel',
+        shortLabel: 'Roulette',
+        color: '#f97316',
+        isRoulette: true,
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.selectionOperator = 'roulette';
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return { config: cfg };
+        },
+      },
+      {
+        id: 'B3_tournament_k2',
+        label: 'B3: Tournament (k = 2)',
+        shortLabel: 'Tourn k=2',
+        color: '#22c55e',
+        tournamentK: 2,
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 2;
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return { config: cfg };
+        },
+      },
+      {
+        id: 'B4_tournament_k5',
+        label: 'B4: Tournament (k = 5)',
+        shortLabel: 'Tourn k=5',
+        color: '#a78bfa',
+        tournamentK: 5,
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 5;
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return { config: cfg };
+        },
+      },
+    ];
+  }
+
+  // Experiment C: Steady-state vs Generational (completed in M10.5)
   return [
     {
-      id: 'B1_tournament',
-      label: 'B1: Tournament (k=3)',
-      shortLabel: 'Tournament',
+      id: 'C1_steady_state',
+      label: 'C1: Steady-State GA',
+      shortLabel: 'Steady-State',
       color: '#38bdf8',
       apply: (base) => {
         const cfg = cloneConfig(base);
         cfg.selectionOperator = 'tournament';
+        cfg.tournamentSize = 3;
         cfg.fox.evolutionMode = 'evolving';
         cfg.rabbit.evolutionMode = 'evolving';
-        return cfg;
+        return { config: cfg };
       },
     },
     {
-      id: 'B2_roulette',
-      label: 'B2: Roulette Wheel',
-      shortLabel: 'Roulette',
+      id: 'C2_generational',
+      label: 'C2: Generational GA',
+      shortLabel: 'Generational',
       color: '#f97316',
       apply: (base) => {
         const cfg = cloneConfig(base);
-        cfg.selectionOperator = 'roulette';
+        cfg.selectionOperator = 'tournament';
+        cfg.tournamentSize = 3;
         cfg.fox.evolutionMode = 'evolving';
         cfg.rabbit.evolutionMode = 'evolving';
-        return cfg;
+        return { config: cfg };
       },
     },
   ];
@@ -275,7 +424,7 @@ export function mannWhitneyU(
   const n1 = sampleA.length;
   const n2 = sampleB.length;
   if (n1 === 0 || n2 === 0) {
-    return { u: 0, u1: 0, u2: 0, z: 0, pValue: 1, n1, n2 };
+    return { u: 0, u1: 0, u2: 0, z: 0, pValue: 1, pAdjusted: 1, n1, n2 };
   }
 
   const combined: { value: number; group: 0 | 1 }[] = [];
@@ -312,12 +461,10 @@ export function mannWhitneyU(
   const meanU = (n1 * n2) * 0.5;
 
   const variance =
-    N > 1
-      ? ((n1 * n2) / 12) * (N + 1 - tieCorrectionSum / (N * (N - 1)))
-      : 0;
+    N > 1 ? ((n1 * n2) / 12) * (N + 1 - tieCorrectionSum / (N * (N - 1))) : 0;
 
   if (variance <= 1e-12) {
-    return { u, u1, u2, z: 0, pValue: 1, n1, n2 };
+    return { u, u1, u2, z: 0, pValue: 1, pAdjusted: 1, n1, n2 };
   }
 
   const sigma = Math.sqrt(variance);
@@ -325,7 +472,74 @@ export function mannWhitneyU(
   const z = diff > 0.5 ? (diff - 0.5) / sigma : 0;
   const pValue = Math.min(1, Math.max(0, erfc(z / Math.SQRT2)));
 
-  return { u, u1, u2, z, pValue, n1, n2 };
+  return { u, u1, u2, z, pValue, pAdjusted: pValue, n1, n2 };
+}
+
+const logFactCache: number[] = [0, 0];
+
+function logFactorial(n: number): number {
+  for (let i = logFactCache.length; i <= n; i++) {
+    logFactCache[i] = logFactCache[i - 1] + Math.log(i);
+  }
+  return logFactCache[n];
+}
+
+function logChoose(n: number, k: number): number {
+  if (k < 0 || k > n) return -Infinity;
+  return logFactorial(n) - logFactorial(k) - logFactorial(n - k);
+}
+
+/**
+ * Exact two-sided Fisher's exact test for a 2x2 contingency table:
+ * [[a, b], [c, d]] where rows are two conditions and columns are [extinct, survived].
+ */
+export function fishersExactTest(a: number, b: number, c: number, d: number): FisherExactResult {
+  const r1 = a + b;
+  const r2 = c + d;
+  const c1 = a + c;
+  const N = r1 + r2;
+
+  if (N === 0 || r1 === 0 || r2 === 0) {
+    return { a, b, c, d, oddsRatio: 1, pValue: 1, pAdjusted: 1 };
+  }
+
+  const denom = logChoose(N, c1);
+  const probOf = (k: number) => Math.exp(logChoose(r1, k) + logChoose(r2, c1 - k) - denom);
+  const pObs = probOf(a);
+
+  const minK = Math.max(0, c1 - r2);
+  const maxK = Math.min(r1, c1);
+  let pSum = 0;
+  for (let k = minK; k <= maxK; k++) {
+    const pk = probOf(k);
+    if (pk <= pObs + 1e-12) {
+      pSum += pk;
+    }
+  }
+
+  const pValue = Math.min(1, Math.max(0, pSum));
+  const oddsRatio = b * c === 0 ? (a * d === 0 ? 1 : Infinity) : (a * d) / (b * c);
+
+  return { a, b, c, d, oddsRatio, pValue, pAdjusted: pValue };
+}
+
+/**
+ * Holm-Bonferroni step-down multiple-testing correction.
+ * Returns adjusted p-values in the original input order.
+ */
+export function holmBonferroni(rawPValues: readonly number[]): number[] {
+  const m = rawPValues.length;
+  if (m === 0) return [];
+  const indexed = rawPValues.map((p, idx) => ({ p, idx })).sort((a, b) => a.p - b.p);
+  const adjusted = new Array<number>(m);
+
+  let runningMax = 0;
+  for (let i = 0; i < m; i++) {
+    const candidate = Math.min(1, indexed[i].p * (m - i));
+    runningMax = Math.max(runningMax, candidate);
+    adjusted[indexed[i].idx] = runningMax;
+  }
+  return adjusted;
 }
 
 export function buildSeedList(baseSeed: number, count: number): number[] {
@@ -336,7 +550,6 @@ export function buildSeedList(baseSeed: number, count: number): number[] {
 
 /**
  * Runs a single headless simulation up to tickLimit, sampling curve points every `curveStride` ticks.
- * Changing metricsInterval does not touch the PRNG, preserving exact determinism.
  */
 export function runSingleConditionSeed(
   conditionId: string,
@@ -344,12 +557,16 @@ export function runSingleConditionSeed(
   seed: number,
   tickLimit: number,
   curveStride: number,
+  worldOptions?: WorldOptions,
   shouldCancel?: () => boolean,
 ): SeedRunSummary | null {
   const runCfg = cloneConfig(config);
   runCfg.metricsInterval = curveStride;
 
-  const world = new World(runCfg, seed);
+  const world = new World(runCfg, seed, {
+    ...worldOptions,
+    archiveInterval: 0,
+  });
   let ticksExecuted = 0;
 
   for (let t = 0; t < tickLimit; t++) {
@@ -383,8 +600,14 @@ export function runSingleConditionSeed(
 
   const finalSample = world.recordMetricsSample();
   const live = world.getSpeciesCounts();
-  const finalFoxDiv = finalSample.fox.diversityIndex ?? 0;
-  const finalRabbitDiv = finalSample.rabbit.diversityIndex ?? 0;
+  const eco = computeEcologicalSummary(
+    world.metrics,
+    coexistenceTicks,
+    world.minFoxCount,
+    world.minRabbitCount,
+    finalSample,
+    runCfg,
+  );
 
   return {
     conditionId,
@@ -395,29 +618,54 @@ export function runSingleConditionSeed(
     rabbitExtinctionTick: rExt,
     finalFoxCount: live.foxes,
     finalRabbitCount: live.rabbits,
-    finalFoxDiversity: finalFoxDiv,
-    finalRabbitDiversity: finalRabbitDiv,
-    finalCombinedDiversity: (finalFoxDiv + finalRabbitDiv) * 0.5,
+    minFoxCount: eco.minFoxCount,
+    minRabbitCount: eco.minRabbitCount,
+    foxCV: eco.foxCV,
+    rabbitCV: eco.rabbitCV,
+    foxSpeedSlopePer1k: eco.foxSpeedSlopePer1k,
+    foxVisionSlopePer1k: eco.foxVisionSlopePer1k,
+    rabbitSpeedSlopePer1k: eco.rabbitSpeedSlopePer1k,
+    rabbitVisionSlopePer1k: eco.rabbitVisionSlopePer1k,
+    finalFoxDiversity: eco.finalFoxDiversity,
+    finalRabbitDiversity: eco.finalRabbitDiversity,
+    finalEvolvingDiversity: eco.finalEvolvingDiversity,
     ticksExecuted,
     foxCurve,
     rabbitCurve,
   };
 }
 
+function medianOrNull(values: readonly (number | null)[]): number | null {
+  const nums: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v !== null) nums.push(v);
+  }
+  if (nums.length === 0) return null;
+  return computeQuartiles(nums).median;
+}
+
 export function aggregateCondition(
   spec: ExperimentConditionSpec,
+  appliedConfig: SimConfig,
   runs: SeedRunSummary[],
   curveLength: number,
 ): ConditionAggregate {
   const runCount = runs.length;
-  const extCount = runs.filter((r) => r.anyExtinction).length;
+  const extinctionCount = runs.filter((r) => r.anyExtinction).length;
   const foxExtinctions = runs.filter((r) => r.foxExtinctionTick !== null).length;
   const rabbitExtinctions = runs.filter((r) => r.rabbitExtinctionTick !== null).length;
 
   const coexValues = runs.map((r) => r.coexistenceTicks);
-  const divValues = runs.map((r) => r.finalCombinedDiversity);
-  const fDivValues = runs.map((r) => r.finalFoxDiversity);
-  const rDivValues = runs.map((r) => r.finalRabbitDiversity);
+  const foxCVValues = runs.map((r) => r.foxCV);
+  const rabbitCVValues = runs.map((r) => r.rabbitCV);
+  const minFoxValues = runs.map((r) => r.minFoxCount);
+  const minRabbitValues = runs.map((r) => r.minRabbitCount);
+
+  const divValues: number[] = [];
+  for (const r of runs) {
+    if (r.finalEvolvingDiversity !== null) divValues.push(r.finalEvolvingDiversity);
+  }
 
   const medianFoxCurve = new Array<number>(curveLength);
   const medianRabbitCurve = new Array<number>(curveLength);
@@ -440,16 +688,33 @@ export function aggregateCondition(
     label: spec.label,
     shortLabel: spec.shortLabel,
     color: spec.color,
+    tournamentK: spec.tournamentK,
+    isRoulette: spec.isRoulette,
+    foxEvolving: appliedConfig.fox.evolutionMode === 'evolving',
+    rabbitEvolving: appliedConfig.rabbit.evolutionMode === 'evolving',
     runCount,
-    extinctionRatePct: runCount > 0 ? (extCount / runCount) * 100 : 0,
+    extinctionCount,
+    extinctionRatePct: runCount > 0 ? (extinctionCount / runCount) * 100 : 0,
     foxExtinctions,
     rabbitExtinctions,
     coexistence: computeQuartiles(coexValues),
     coexistenceValues: coexValues,
-    finalDiversity: computeQuartiles(divValues),
+    foxCV: computeQuartiles(foxCVValues),
+    foxCVValues,
+    rabbitCV: computeQuartiles(rabbitCVValues),
+    rabbitCVValues,
+    minFox: computeQuartiles(minFoxValues),
+    minFoxValues,
+    minRabbit: computeQuartiles(minRabbitValues),
+    minRabbitValues,
+    finalDiversity: divValues.length > 0 ? computeQuartiles(divValues) : null,
     finalDiversityValues: divValues,
-    finalFoxDiversityMedian: computeQuartiles(fDivValues).median,
-    finalRabbitDiversityMedian: computeQuartiles(rDivValues).median,
+    finalFoxDiversityMedian: medianOrNull(runs.map((r) => r.finalFoxDiversity)),
+    finalRabbitDiversityMedian: medianOrNull(runs.map((r) => r.finalRabbitDiversity)),
+    foxSpeedSlopeMedian: medianOrNull(runs.map((r) => r.foxSpeedSlopePer1k)),
+    foxVisionSlopeMedian: medianOrNull(runs.map((r) => r.foxVisionSlopePer1k)),
+    rabbitSpeedSlopeMedian: medianOrNull(runs.map((r) => r.rabbitSpeedSlopePer1k)),
+    rabbitVisionSlopeMedian: medianOrNull(runs.map((r) => r.rabbitVisionSlopePer1k)),
     medianFoxCurve,
     medianRabbitCurve,
     runs,
@@ -462,11 +727,10 @@ export function runExperimentBatch(
   shouldCancel?: () => boolean,
 ): ExperimentResults | null {
   const t0 = performance.now();
-  const conditions = buildExperimentConditions(
-    request.experimentId,
-    Boolean(request.includeConditionA3),
-  );
-  const seeds = buildSeedList(request.baseSeed, request.seedCount);
+  const conditions = buildExperimentConditions(request.experimentId);
+  const seeds = request.seeds
+    ? [...request.seeds]
+    : buildSeedList(request.baseSeed, request.seedCount);
   const tickLimit = Math.max(100, Math.floor(request.tickLimit));
   const curveStride = Math.max(10, Math.round(tickLimit / 200));
   const curveLength = Math.floor(tickLimit / curveStride) + 1;
@@ -479,7 +743,7 @@ export function runExperimentBatch(
   const aggregates: ConditionAggregate[] = [];
 
   for (const cond of conditions) {
-    const condConfig = cond.apply(request.baseConfig);
+    const { config: condConfig, worldOptions } = cond.apply(request.baseConfig);
     const condRuns: SeedRunSummary[] = [];
 
     for (const seed of seeds) {
@@ -493,6 +757,7 @@ export function runExperimentBatch(
         seed,
         tickLimit,
         curveStride,
+        worldOptions,
         shouldCancel,
       );
       if (summary === null) {
@@ -516,20 +781,51 @@ export function runExperimentBatch(
       }
     }
 
-    aggregates.push(aggregateCondition(cond, condRuns, curveLength));
+    aggregates.push(aggregateCondition(cond, condConfig, condRuns, curveLength));
   }
 
+  // Pairwise statistical tests against Condition 0 (baseline) with Holm-Bonferroni correction
   const comparisons: PairwiseComparison[] = [];
+  const base = aggregates[0];
   for (let i = 1; i < aggregates.length; i++) {
-    const base = aggregates[0];
     const other = aggregates[i];
     comparisons.push({
       label: `${base.shortLabel} vs ${other.shortLabel}`,
       conditionA: base.id,
       conditionB: other.id,
+      extinctionFisher: fishersExactTest(
+        base.extinctionCount,
+        base.runCount - base.extinctionCount,
+        other.extinctionCount,
+        other.runCount - other.extinctionCount,
+      ),
       coexistenceTest: mannWhitneyU(base.coexistenceValues, other.coexistenceValues),
+      foxCVTest: mannWhitneyU(base.foxCVValues, other.foxCVValues),
+      rabbitCVTest: mannWhitneyU(base.rabbitCVValues, other.rabbitCVValues),
+      minFoxTest: mannWhitneyU(base.minFoxValues, other.minFoxValues),
+      minRabbitTest: mannWhitneyU(base.minRabbitValues, other.minRabbitValues),
       diversityTest: mannWhitneyU(base.finalDiversityValues, other.finalDiversityValues),
     });
+  }
+
+  if (comparisons.length > 0) {
+    const adjExt = holmBonferroni(comparisons.map((c) => c.extinctionFisher.pValue));
+    const adjCoex = holmBonferroni(comparisons.map((c) => c.coexistenceTest.pValue));
+    const adjFoxCV = holmBonferroni(comparisons.map((c) => c.foxCVTest.pValue));
+    const adjRabCV = holmBonferroni(comparisons.map((c) => c.rabbitCVTest.pValue));
+    const adjMinF = holmBonferroni(comparisons.map((c) => c.minFoxTest.pValue));
+    const adjMinR = holmBonferroni(comparisons.map((c) => c.minRabbitTest.pValue));
+    const adjDiv = holmBonferroni(comparisons.map((c) => c.diversityTest.pValue));
+
+    for (let i = 0; i < comparisons.length; i++) {
+      comparisons[i].extinctionFisher.pAdjusted = adjExt[i];
+      comparisons[i].coexistenceTest.pAdjusted = adjCoex[i];
+      comparisons[i].foxCVTest.pAdjusted = adjFoxCV[i];
+      comparisons[i].rabbitCVTest.pAdjusted = adjRabCV[i];
+      comparisons[i].minFoxTest.pAdjusted = adjMinF[i];
+      comparisons[i].minRabbitTest.pAdjusted = adjMinR[i];
+      comparisons[i].diversityTest.pAdjusted = adjDiv[i];
+    }
   }
 
   return {
@@ -556,11 +852,21 @@ export function experimentResultsToCsv(results: ExperimentResults): string {
     'rabbitExtinctionTick',
     'finalFoxCount',
     'finalRabbitCount',
+    'minFoxCount',
+    'minRabbitCount',
+    'foxCV',
+    'rabbitCV',
+    'foxSpeedSlopePer1k',
+    'foxVisionSlopePer1k',
+    'rabbitSpeedSlopePer1k',
+    'rabbitVisionSlopePer1k',
     'finalFoxDiversity',
     'finalRabbitDiversity',
-    'finalCombinedDiversity',
+    'finalEvolvingDiversity',
   ];
   const lines = [headers.join(',')];
+
+  const fmtOpt = (v: number | null, d = 5) => (v === null ? 'n/a' : v.toFixed(d));
 
   for (const cond of results.conditions) {
     for (const run of cond.runs) {
@@ -576,9 +882,17 @@ export function experimentResultsToCsv(results: ExperimentResults): string {
           run.rabbitExtinctionTick ?? '',
           run.finalFoxCount,
           run.finalRabbitCount,
-          run.finalFoxDiversity.toFixed(5),
-          run.finalRabbitDiversity.toFixed(5),
-          run.finalCombinedDiversity.toFixed(5),
+          run.minFoxCount,
+          run.minRabbitCount,
+          run.foxCV.toFixed(5),
+          run.rabbitCV.toFixed(5),
+          fmtOpt(run.foxSpeedSlopePer1k),
+          fmtOpt(run.foxVisionSlopePer1k),
+          fmtOpt(run.rabbitSpeedSlopePer1k),
+          fmtOpt(run.rabbitVisionSlopePer1k),
+          fmtOpt(run.finalFoxDiversity),
+          fmtOpt(run.finalRabbitDiversity),
+          fmtOpt(run.finalEvolvingDiversity),
         ].join(','),
       );
     }

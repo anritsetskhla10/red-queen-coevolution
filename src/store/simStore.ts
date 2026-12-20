@@ -119,7 +119,7 @@ interface SimState {
 
 const initialSeed = 606;
 const initialConfig = cloneConfig(DEFAULT_CONFIG);
-const initialWorld = new World(initialConfig, initialSeed);
+const initialWorld = new World(initialConfig, initialSeed, { archiveInterval: 1000 });
 
 export const useSimStore = create<SimState>((set, get) => ({
   world: initialWorld,
@@ -157,7 +157,7 @@ export const useSimStore = create<SimState>((set, get) => ({
     const state = get();
     const nextSeed = (newSeed !== undefined ? newSeed : state.seed) >>> 0;
     const nextConfig = cloneConfig(newConfig ?? state.config);
-    const nextWorld = new World(nextConfig, nextSeed);
+    const nextWorld = new World(nextConfig, nextSeed, { archiveInterval: 1000 });
     set((s) => ({
       world: nextWorld,
       config: nextConfig,
