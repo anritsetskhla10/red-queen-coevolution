@@ -16,21 +16,21 @@ export interface SpeciesMetrics {
 
 export interface MetricsSample {
   tick: number;
-  wolfCount: number;
+  foxCount: number;
   rabbitCount: number;
   availableBerries: number;
-  wolf: SpeciesMetrics;
+  fox: SpeciesMetrics;
   rabbit: SpeciesMetrics;
-  wolfBirths: number;
+  foxBirths: number;
   rabbitBirths: number;
-  wolfDeaths: number;
+  foxDeaths: number;
   rabbitDeaths: number;
-  asexualWolfBirths: number;
+  asexualFoxBirths: number;
   asexualRabbitBirths: number;
 }
 
 export interface ExtinctionRecord {
-  wolfExtinctionTick: number | null;
+  foxExtinctionTick: number | null;
   rabbitExtinctionTick: number | null;
 }
 
@@ -111,22 +111,22 @@ export function countAvailableBerries(berries: readonly BerryBush[]): number {
 export function metricsToCsv(samples: readonly MetricsSample[]): string {
   const headers: string[] = [
     'tick',
-    'wolfCount',
+    'foxCount',
     'rabbitCount',
     'availableBerries',
-    'wolfMeanGen',
+    'foxMeanGen',
     'rabbitMeanGen',
-    'wolfDiversity',
+    'foxDiversity',
     'rabbitDiversity',
-    'wolfBirths',
+    'foxBirths',
     'rabbitBirths',
-    'wolfDeaths',
+    'foxDeaths',
     'rabbitDeaths',
-    'asexualWolfBirths',
+    'asexualFoxBirths',
     'asexualRabbitBirths',
   ];
 
-  for (const sp of ['wolf', 'rabbit'] as const) {
+  for (const sp of ['fox', 'rabbit'] as const) {
     for (const gene of GENE_NAMES) {
       headers.push(`${sp}_${gene}_mean`, `${sp}_${gene}_std`);
     }
@@ -137,22 +137,22 @@ export function metricsToCsv(samples: readonly MetricsSample[]): string {
     const s = samples[i];
     const row: (number | string)[] = [
       s.tick,
-      s.wolfCount,
+      s.foxCount,
       s.rabbitCount,
       s.availableBerries,
-      s.wolf.meanGeneration.toFixed(4),
+      s.fox.meanGeneration.toFixed(4),
       s.rabbit.meanGeneration.toFixed(4),
-      s.wolf.diversityIndex.toFixed(5),
+      s.fox.diversityIndex.toFixed(5),
       s.rabbit.diversityIndex.toFixed(5),
-      s.wolfBirths,
+      s.foxBirths,
       s.rabbitBirths,
-      s.wolfDeaths,
+      s.foxDeaths,
       s.rabbitDeaths,
-      s.asexualWolfBirths,
+      s.asexualFoxBirths,
       s.asexualRabbitBirths,
     ];
     for (const gene of GENE_NAMES) {
-      row.push(s.wolf.genes[gene].mean.toFixed(5), s.wolf.genes[gene].std.toFixed(5));
+      row.push(s.fox.genes[gene].mean.toFixed(5), s.fox.genes[gene].std.toFixed(5));
     }
     for (const gene of GENE_NAMES) {
       row.push(s.rabbit.genes[gene].mean.toFixed(5), s.rabbit.genes[gene].std.toFixed(5));

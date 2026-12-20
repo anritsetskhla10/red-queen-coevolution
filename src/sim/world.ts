@@ -1,6 +1,6 @@
 import { SteeringContext, SteeringOutput, computeSteering } from './behavior';
 import { SimConfig, Species, cloneConfig, getSpeciesConfig } from './config';
-import { Animal, BerryBush, DeathEvent } from './entities';
+import { Animal, BehaviorState, BerryBush, DeathEvent, ForageEvent } from './entities';
 import { Genome, clamp, cloneGenome, randomGenome } from './genome';
 import {
   ExtinctionRecord,
@@ -19,11 +19,11 @@ import { SeededRng } from './rng';
 import { SpatialHash, toroidalDelta, wrapCoord } from './spatialHash';
 
 export interface WorldStats {
-  totalWolfBirths: number;
+  totalFoxBirths: number;
   totalRabbitBirths: number;
-  totalWolfDeaths: number;
+  totalFoxDeaths: number;
   totalRabbitDeaths: number;
-  asexualWolfBirths: number;
+  asexualFoxBirths: number;
   asexualRabbitBirths: number;
   asexualBirths: number;
   predationEvents: number;
@@ -39,17 +39,18 @@ export class World {
   animals: Animal[] = [];
   berries: BerryBush[] = [];
   recentDeaths: DeathEvent[] = [];
+  recentForages: ForageEvent[] = [];
 
-  wolfGrid: SpatialHash<Animal>;
+  foxGrid: SpatialHash<Animal>;
   rabbitGrid: SpatialHash<Animal>;
   berryGrid: SpatialHash<BerryBush>;
 
   stats: WorldStats = {
-    totalWolfBirths: 0,
+    totalFoxBirths: 0,
     totalRabbitBirths: 0,
-    totalWolfDeaths: 0,
+    totalFoxDeaths: 0,
     totalRabbitDeaths: 0,
-    asexualWolfBirths: 0,
+    asexualFoxBirths: 0,
     asexualRabbitBirths: 0,
     asexualBirths: 0,
     predationEvents: 0,
@@ -58,11 +59,11 @@ export class World {
 
   metrics: MetricsSample[] = [];
   extinction: ExtinctionRecord = {
-    wolfExtinctionTick: null,
+    foxExtinctionTick: null,
     rabbitExtinctionTick: null,
   };
 
-  protected initialWolfPool: Genome[] = [];
+  protected initialFoxPool: Genome[] = [];
   protected initialRabbitPool: Genome[] = [];
   protected nextEntityId = 1;
 
@@ -70,11 +71,18 @@ export class World {
   private readonly scratchCandidates: Animal[] = [];
   private readonly scratchBerries: BerryBush[] = [];
   private readonly newborns: Animal[] = [];
-  private readonly steeringOut: SteeringOutput = { heading: 0, vx: 0, vy: 0, speedMag: 0 };
+  private readonly steeringOut: SteeringOutput = {
+    heading: 0,
+    vx: 0,
+    vy: 0,
+    speedMag: 0,
+    behaviorState: 'wander',
+  };
   private steeringHeadings: Float64Array = new Float64Array(256);
   private steeringVx: Float64Array = new Float64Array(256);
   private steeringVy: Float64Array = new Float64Array(256);
   private steeringSpeeds: Float64Array = new Float64Array(256);
+  private steeringStates: BehaviorState[] = new Array<BehaviorState>(256).fill('wander');
 
   constructor(config: SimConfig, seed: number) {
     this.config = cloneConfig(config);
@@ -82,10 +90,10 @@ export class World {
     this.rng = new SeededRng(this.seed);
 
     const cellSize = Math.max(
-      this.config.wolf.geneRanges.visionRadius.max,
+      this.config.fox.geneRanges.visionRadius.max,
       this.config.rabbit.geneRanges.visionRadius.max,
     );
-    this.wolfGrid = new SpatialHash<Animal>(
+    this.foxGrid = new SpatialHash<Animal>(
       this.config.worldWidth,
       this.config.worldHeight,
       cellSize,
@@ -111,20 +119,21 @@ export class World {
     this.animals = [];
     this.berries = [];
     this.recentDeaths = [];
-    this.initialWolfPool = [];
+    this.recentForages = [];
+    this.initialFoxPool = [];
     this.initialRabbitPool = [];
     this.metrics = [];
     this.extinction = {
-      wolfExtinctionTick: null,
+      foxExtinctionTick: null,
       rabbitExtinctionTick: null,
     };
 
     this.stats = {
-      totalWolfBirths: 0,
+      totalFoxBirths: 0,
       totalRabbitBirths: 0,
-      totalWolfDeaths: 0,
+      totalFoxDeaths: 0,
       totalRabbitDeaths: 0,
-      asexualWolfBirths: 0,
+      asexualFoxBirths: 0,
       asexualRabbitBirths: 0,
       asexualBirths: 0,
       predationEvents: 0,
@@ -151,11 +160,11 @@ export class World {
       this.animals.push(this.createAnimal('rabbit', genome));
     }
 
-    // Spawn initial wolves
-    for (let i = 0; i < this.config.initialWolves; i++) {
-      const genome = randomGenome('wolf', this.rng, this.config);
-      this.initialWolfPool.push(cloneGenome(genome));
-      this.animals.push(this.createAnimal('wolf', genome));
+    // Spawn initial foxes
+    for (let i = 0; i < this.config.initialFoxes; i++) {
+      const genome = randomGenome('fox', this.rng, this.config);
+      this.initialFoxPool.push(cloneGenome(genome));
+      this.animals.push(this.createAnimal('fox', genome));
     }
 
     this.berryGrid.rebuild(this.berries);
@@ -208,6 +217,7 @@ export class World {
       attackCooldown: 0,
       wanderAngle: heading,
       birthTick: this.tick,
+      behaviorState: 'wander',
       genome,
     };
   }
@@ -222,7 +232,7 @@ export class World {
     const ctx: SteeringContext = {
       config: this.config,
       rng: this.rng,
-      wolfGrid: this.wolfGrid,
+      foxGrid: this.foxGrid,
       rabbitGrid: this.rabbitGrid,
       berryGrid: this.berryGrid,
       scratchAnimals: this.scratchAnimals,
@@ -237,6 +247,7 @@ export class World {
       this.steeringVx[i] = this.steeringOut.vx;
       this.steeringVy[i] = this.steeringOut.vy;
       this.steeringSpeeds[i] = this.steeringOut.speedMag;
+      this.steeringStates[i] = this.steeringOut.behaviorState;
     }
 
     // 2. Integrate motion, age, cooldowns, and metabolic energy cost
@@ -253,6 +264,7 @@ export class World {
       animal.vx = vx;
       animal.vy = vy;
       animal.speedMag = speedMag;
+      animal.behaviorState = this.steeringStates[i];
       animal.x = wrapCoord(animal.x + vx, w);
       animal.y = wrapCoord(animal.y + vy, h);
       animal.age++;
@@ -277,7 +289,7 @@ export class World {
     // 5. Berry bush regrowth
     this.stepBerries();
 
-    // 6. Wolves attempt predation on rabbits in catch radius
+    // 6. Foxes attempt predation on rabbits in catch radius
     this.resolvePredation();
 
     // 7. Steady-state GA reproduction
@@ -328,9 +340,23 @@ export class World {
           berry.regrowDuration = duration;
           berry.regrowTimer = duration;
           this.stats.berriesEaten++;
+          this.recentForages.push({ x: berry.x, y: berry.y, tick: this.tick });
           break;
         }
       }
+    }
+
+    // Prune expired forage sparkle effects
+    const forageCutoff = this.tick - 18;
+    if (this.recentForages.length > 0 && this.recentForages[0].tick < forageCutoff) {
+      let firstFresh = 0;
+      while (
+        firstFresh < this.recentForages.length &&
+        this.recentForages[firstFresh].tick < forageCutoff
+      ) {
+        firstFresh++;
+      }
+      this.recentForages.splice(0, firstFresh);
     }
   }
 
@@ -353,20 +379,20 @@ export class World {
     const cfg = this.config;
 
     for (let i = 0; i < this.animals.length; i++) {
-      const wolf = this.animals[i];
-      if (wolf.species !== 'wolf' || wolf.energy <= 0 || wolf.attackCooldown > 0) continue;
+      const fox = this.animals[i];
+      if (fox.species !== 'fox' || fox.energy <= 0 || fox.attackCooldown > 0) continue;
 
-      const catchRadius = cfg.wolfCatchRadius * wolf.genome.size;
+      const catchRadius = cfg.foxCatchRadius * fox.genome.size;
       const catchRadiusSq = catchRadius * catchRadius;
-      this.rabbitGrid.queryRadiusInto(wolf.x, wolf.y, catchRadius, this.scratchAnimals);
+      this.rabbitGrid.queryRadiusInto(fox.x, fox.y, catchRadius, this.scratchAnimals);
 
       let target: Animal | null = null;
       let nearestDistSq = Infinity;
       for (let j = 0; j < this.scratchAnimals.length; j++) {
         const rabbit = this.scratchAnimals[j];
         if (rabbit.energy <= 0) continue;
-        const dx = toroidalDelta(wolf.x, rabbit.x, w);
-        const dy = toroidalDelta(wolf.y, rabbit.y, h);
+        const dx = toroidalDelta(fox.x, rabbit.x, w);
+        const dy = toroidalDelta(fox.y, rabbit.y, h);
         const distSq = dx * dx + dy * dy;
         if (distSq <= catchRadiusSq && distSq < nearestDistSq) {
           nearestDistSq = distSq;
@@ -376,18 +402,18 @@ export class World {
 
       if (target !== null) {
         const catchProb = clamp(
-          cfg.wolfCatchBaseProb + cfg.wolfCatchSizeSlope * (wolf.genome.size - target.genome.size),
-          cfg.wolfCatchMinProb,
-          cfg.wolfCatchMaxProb,
+          cfg.foxCatchBaseProb + cfg.foxCatchSizeSlope * (fox.genome.size - target.genome.size),
+          cfg.foxCatchMinProb,
+          cfg.foxCatchMaxProb,
         );
         if (this.rng.chance(catchProb)) {
           const gained = cfg.rabbitEnergyConstant + cfg.rabbitEnergyFraction * target.energy;
-          wolf.energy = Math.min(wolf.maxEnergy, wolf.energy + gained);
-          target.energy = -1;
-          wolf.attackCooldown = Math.max(4, Math.floor(cfg.wolfAttackCooldown * 0.5));
+          fox.energy = Math.min(fox.maxEnergy, fox.energy + gained);
+          target.energy = -999; // Sentinel marking predation death
+          fox.attackCooldown = Math.max(4, Math.floor(cfg.foxAttackCooldown * 0.5));
           this.stats.predationEvents++;
         } else {
-          wolf.attackCooldown = cfg.wolfAttackCooldown;
+          fox.attackCooldown = cfg.foxAttackCooldown;
         }
       }
     }
@@ -411,7 +437,7 @@ export class World {
       const spCfg = getSpeciesConfig(cfg, parent.species);
       if (parent.energy < spCfg.reproThreshold * parent.maxEnergy) continue;
 
-      const sameGrid = parent.species === 'wolf' ? this.wolfGrid : this.rabbitGrid;
+      const sameGrid = parent.species === 'fox' ? this.foxGrid : this.rabbitGrid;
       sameGrid.queryRadiusInto(
         parent.x,
         parent.y,
@@ -431,14 +457,13 @@ export class World {
         }
       }
 
-      const pool = parent.species === 'wolf' ? this.initialWolfPool : this.initialRabbitPool;
+      const pool = parent.species === 'fox' ? this.initialFoxPool : this.initialRabbitPool;
       let childGenome: Genome;
       let childGeneration: number;
       let parentIds: [number | null, number | null];
       let childEnergy: number;
 
       if (this.scratchCandidates.length > 0) {
-        // Sexual reproduction with GA selection
         const mate =
           cfg.selectionOperator === 'tournament'
             ? tournamentSelect(this.scratchCandidates, getFitness, cfg.tournamentSize, this.rng)
@@ -467,7 +492,6 @@ export class World {
         childGeneration = Math.max(parent.generation, mate.generation) + 1;
         parentIds = [parent.id, mate.id];
       } else {
-        // Asexual fallback: parent must afford reproCost without starving itself immediately
         if (parent.energy <= spCfg.reproCost + 1) continue;
 
         if (spCfg.evolutionMode === 'frozen') {
@@ -485,8 +509,8 @@ export class World {
         parentIds = [parent.id, null];
 
         this.stats.asexualBirths++;
-        if (parent.species === 'wolf') {
-          this.stats.asexualWolfBirths++;
+        if (parent.species === 'fox') {
+          this.stats.asexualFoxBirths++;
         } else {
           this.stats.asexualRabbitBirths++;
         }
@@ -503,8 +527,8 @@ export class World {
       });
 
       this.newborns.push(child);
-      if (parent.species === 'wolf') {
-        this.stats.totalWolfBirths++;
+      if (parent.species === 'fox') {
+        this.stats.totalFoxBirths++;
       } else {
         this.stats.totalRabbitBirths++;
       }
@@ -521,8 +545,8 @@ export class World {
       const animal = this.animals[i];
       const spCfg = getSpeciesConfig(this.config, animal.species);
       if (animal.energy <= 0 || animal.age > spCfg.maxAge) {
-        if (animal.species === 'wolf') {
-          this.stats.totalWolfDeaths++;
+        if (animal.species === 'fox') {
+          this.stats.totalFoxDeaths++;
         } else {
           this.stats.totalRabbitDeaths++;
         }
@@ -532,6 +556,7 @@ export class World {
           heading: animal.heading,
           species: animal.species,
           size: animal.genome.size,
+          cause: animal.energy <= -500 ? 'predation' : 'natural',
           tick: this.tick,
         });
       } else {
@@ -554,13 +579,13 @@ export class World {
   }
 
   protected rebuildAnimalGrids(): void {
-    this.wolfGrid.clear();
+    this.foxGrid.clear();
     this.rabbitGrid.clear();
     for (let i = 0; i < this.animals.length; i++) {
       const animal = this.animals[i];
       if (animal.energy <= 0) continue;
-      if (animal.species === 'wolf') {
-        this.wolfGrid.insert(animal);
+      if (animal.species === 'fox') {
+        this.foxGrid.insert(animal);
       } else {
         this.rabbitGrid.insert(animal);
       }
@@ -568,17 +593,17 @@ export class World {
   }
 
   protected checkExtinction(): void {
-    let wolfCount = 0;
+    let foxCount = 0;
     let rabbitCount = 0;
     for (let i = 0; i < this.animals.length; i++) {
-      if (this.animals[i].species === 'wolf') {
-        wolfCount++;
+      if (this.animals[i].species === 'fox') {
+        foxCount++;
       } else {
         rabbitCount++;
       }
     }
-    if (wolfCount === 0 && this.extinction.wolfExtinctionTick === null) {
-      this.extinction.wolfExtinctionTick = this.tick;
+    if (foxCount === 0 && this.extinction.foxExtinctionTick === null) {
+      this.extinction.foxExtinctionTick = this.tick;
     }
     if (rabbitCount === 0 && this.extinction.rabbitExtinctionTick === null) {
       this.extinction.rabbitExtinctionTick = this.tick;
@@ -586,20 +611,20 @@ export class World {
   }
 
   recordMetricsSample(): MetricsSample {
-    const wolf = computeSpeciesMetrics(this.animals, 'wolf', this.config);
+    const fox = computeSpeciesMetrics(this.animals, 'fox', this.config);
     const rabbit = computeSpeciesMetrics(this.animals, 'rabbit', this.config);
     const sample: MetricsSample = {
       tick: this.tick,
-      wolfCount: wolf.count,
+      foxCount: fox.count,
       rabbitCount: rabbit.count,
       availableBerries: countAvailableBerries(this.berries),
-      wolf,
+      fox,
       rabbit,
-      wolfBirths: this.stats.totalWolfBirths,
+      foxBirths: this.stats.totalFoxBirths,
       rabbitBirths: this.stats.totalRabbitBirths,
-      wolfDeaths: this.stats.totalWolfDeaths,
+      foxDeaths: this.stats.totalFoxDeaths,
       rabbitDeaths: this.stats.totalRabbitDeaths,
-      asexualWolfBirths: this.stats.asexualWolfBirths,
+      asexualFoxBirths: this.stats.asexualFoxBirths,
       asexualRabbitBirths: this.stats.asexualRabbitBirths,
     };
     this.metrics.push(sample);
@@ -613,9 +638,9 @@ export class World {
     let best: Animal | null = null;
     let bestDistSq = radius * radius;
 
-    const wolves = this.wolfGrid.queryRadius(x, y, radius);
-    for (let i = 0; i < wolves.length; i++) {
-      const a = wolves[i];
+    const foxes = this.foxGrid.queryRadius(x, y, radius);
+    for (let i = 0; i < foxes.length; i++) {
+      const a = foxes[i];
       const dx = toroidalDelta(x, a.x, w);
       const dy = toroidalDelta(y, a.y, h);
       const dSq = dx * dx + dy * dy;
@@ -654,14 +679,14 @@ export class World {
     return this.recordMetricsSample();
   }
 
-  getSpeciesCounts(): { wolves: number; rabbits: number } {
-    let wolves = 0;
+  getSpeciesCounts(): { foxes: number; rabbits: number } {
+    let foxes = 0;
     let rabbits = 0;
     for (let i = 0; i < this.animals.length; i++) {
-      if (this.animals[i].species === 'wolf') wolves++;
+      if (this.animals[i].species === 'fox') foxes++;
       else rabbits++;
     }
-    return { wolves, rabbits };
+    return { foxes, rabbits };
   }
 
   private ensureSteeringCapacity(needed: number): void {
@@ -671,5 +696,8 @@ export class World {
     this.steeringVx = new Float64Array(nextCap);
     this.steeringVy = new Float64Array(nextCap);
     this.steeringSpeeds = new Float64Array(nextCap);
+    while (this.steeringStates.length < nextCap) {
+      this.steeringStates.push('wander');
+    }
   }
 }

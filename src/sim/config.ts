@@ -1,4 +1,4 @@
-export type Species = 'wolf' | 'rabbit';
+export type Species = 'fox' | 'rabbit';
 export type SelectionOperator = 'tournament' | 'roulette';
 export type EvolutionMode = 'evolving' | 'frozen';
 
@@ -56,7 +56,7 @@ export interface SimConfig {
   worldWidth: number;
   worldHeight: number;
   initialRabbits: number;
-  initialWolves: number;
+  initialFoxes: number;
   initialBerries: number;
 
   // Resource & predation parameters
@@ -66,24 +66,24 @@ export interface SimConfig {
   berryRegrowJitter: number;
   berryRadius: number;
 
-  /** Base wolf catch radius, multiplied by wolf.size. */
-  wolfCatchRadius: number;
-  /** Base catch probability when wolf and rabbit have equal size. */
-  wolfCatchBaseProb: number;
-  /** Sensitivity of catch probability to (wolf.size - rabbit.size). */
-  wolfCatchSizeSlope: number;
-  wolfCatchMinProb: number;
-  wolfCatchMaxProb: number;
+  /** Base fox catch radius, multiplied by fox.size. */
+  foxCatchRadius: number;
+  /** Base catch probability when fox and rabbit have equal size. */
+  foxCatchBaseProb: number;
+  /** Sensitivity of catch probability to (fox.size - rabbit.size). */
+  foxCatchSizeSlope: number;
+  foxCatchMinProb: number;
+  foxCatchMaxProb: number;
   /** Cooldown ticks after a failed catch attempt so probability is evaluated per lunge, not per tick. */
-  wolfAttackCooldown: number;
-  /** Constant energy gained by wolf upon catching a rabbit. */
+  foxAttackCooldown: number;
+  /** Constant energy gained by fox upon catching a rabbit. */
   rabbitEnergyConstant: number;
-  /** Fraction of rabbit's current energy transferred to wolf upon capture. */
+  /** Fraction of rabbit's current energy transferred to fox upon capture. */
   rabbitEnergyFraction: number;
 
   // Behavior parameters
   wanderJitter: number;
-  wolfLeadMaxTicks: number;
+  foxLeadMaxTicks: number;
 
   // Genetic Algorithm parameters
   selectionOperator: SelectionOperator;
@@ -104,7 +104,7 @@ export interface SimConfig {
   deathFadeTicks: number;
 
   // Species configs
-  wolf: SpeciesConfig;
+  fox: SpeciesConfig;
   rabbit: SpeciesConfig;
 }
 
@@ -124,7 +124,7 @@ export const DEFAULT_CONFIG: SimConfig = {
   worldWidth: 1600,
   worldHeight: 1000,
   initialRabbits: 120,
-  initialWolves: 20,
+  initialFoxes: 20,
   initialBerries: 150,
 
   berryNutrition: 52,
@@ -132,17 +132,17 @@ export const DEFAULT_CONFIG: SimConfig = {
   berryRegrowJitter: 0.2,
   berryRadius: 9,
 
-  wolfCatchRadius: 17.5,
-  wolfCatchBaseProb: 0.63,
-  wolfCatchSizeSlope: 0.85,
-  wolfCatchMinProb: 0.15,
-  wolfCatchMaxProb: 0.96,
-  wolfAttackCooldown: 10,
+  foxCatchRadius: 17.5,
+  foxCatchBaseProb: 0.63,
+  foxCatchSizeSlope: 0.85,
+  foxCatchMinProb: 0.15,
+  foxCatchMaxProb: 0.96,
+  foxAttackCooldown: 10,
   rabbitEnergyConstant: 60,
   rabbitEnergyFraction: 0.42,
 
   wanderJitter: 0.25,
-  wolfLeadMaxTicks: 18,
+  foxLeadMaxTicks: 18,
 
   selectionOperator: 'tournament',
   tournamentSize: 3,
@@ -156,9 +156,9 @@ export const DEFAULT_CONFIG: SimConfig = {
   fitnessGamma: 0.3,
 
   metricsInterval: 10,
-  deathFadeTicks: 24,
+  deathFadeTicks: 26,
 
-  wolf: {
+  fox: {
     baseMetabolism: 0.015,
     kMove: 0.048,
     kVision: 0.00055,
@@ -203,5 +203,5 @@ export function cloneConfig(config: SimConfig): SimConfig {
 }
 
 export function getSpeciesConfig(config: SimConfig, species: Species): SpeciesConfig {
-  return species === 'wolf' ? config.wolf : config.rabbit;
+  return species === 'fox' ? config.fox : config.rabbit;
 }

@@ -169,7 +169,7 @@ describe('M2: Genetic operators', () => {
     cfg.mutationRate = 1.0;
     cfg.mutationSigma = 2.0; // Huge sigma to force boundary hits
 
-    for (const species of ['wolf', 'rabbit'] as const) {
+    for (const species of ['fox', 'rabbit'] as const) {
       const ranges = cfg[species].geneRanges;
       for (let i = 0; i < 200; i++) {
         const g = randomGenome(species, rng, cfg);
@@ -221,6 +221,6 @@ describe('M2: World determinism and core dynamics', () => {
 
     expect(world.stats.berriesEaten).toBeGreaterThan(0);
     expect(world.stats.predationEvents).toBeGreaterThan(0);
-    expect(world.stats.totalRabbitDeaths + world.stats.totalWolfDeaths).toBeGreaterThan(0);
+    expect(world.stats.totalRabbitDeaths + world.stats.totalFoxDeaths).toBeGreaterThan(0);
   });
 });

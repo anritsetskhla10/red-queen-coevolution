@@ -7,12 +7,12 @@ function printSummary(title: string, res: ExperimentResults): void {
     `Seeds: ${res.seeds[0]}..${res.seeds[res.seeds.length - 1]} (n=${res.seeds.length}), Tick limit: ${res.tickLimit}, Throughput: ${Math.round(res.totalTicksExecuted / (res.elapsedMs / 1000)).toLocaleString()} ticks/s`,
   );
   console.log(
-    '| Condition | Extinction % | Wolf Ext | Rabbit Ext | Coexistence Median (IQR) | Final Diversity Median (W / R) |',
+    '| Condition | Extinction % | Fox Ext | Rabbit Ext | Coexistence Median (IQR) | Final Diversity Median (F / R) |',
   );
   console.log('|---|---:|---:|---:|---:|---:|');
   for (const c of res.conditions) {
     console.log(
-      `| ${c.label} | ${c.extinctionRatePct.toFixed(1)}% (${Math.round((c.extinctionRatePct / 100) * c.runCount)}/${c.runCount}) | ${c.wolfExtinctions} | ${c.rabbitExtinctions} | ${Math.round(c.coexistence.median).toLocaleString()} (${Math.round(c.coexistence.iqr).toLocaleString()}) | ${c.finalDiversity.median.toFixed(3)} (${c.finalWolfDiversityMedian.toFixed(3)} / ${c.finalRabbitDiversityMedian.toFixed(3)}) |`,
+      `| ${c.label} | ${c.extinctionRatePct.toFixed(1)}% (${Math.round((c.extinctionRatePct / 100) * c.runCount)}/${c.runCount}) | ${c.foxExtinctions} | ${c.rabbitExtinctions} | ${Math.round(c.coexistence.median).toLocaleString()} (${Math.round(c.coexistence.iqr).toLocaleString()}) | ${c.finalDiversity.median.toFixed(3)} (${c.finalFoxDiversityMedian.toFixed(3)} / ${c.finalRabbitDiversityMedian.toFixed(3)}) |`,
     );
   }
 

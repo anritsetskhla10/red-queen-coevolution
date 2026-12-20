@@ -18,10 +18,10 @@ export function GeneChart() {
     if (!host) return;
 
     const width = Math.max(260, host.clientWidth || 380);
-    const wolfRange = world.config.wolf.geneRanges[selectedGene];
+    const foxRange = world.config.fox.geneRanges[selectedGene];
     const rabbitRange = world.config.rabbit.geneRanges[selectedGene];
-    const minVal = Math.min(wolfRange.min, rabbitRange.min);
-    const maxVal = Math.max(wolfRange.max, rabbitRange.max);
+    const minVal = Math.min(foxRange.min, rabbitRange.min);
+    const maxVal = Math.max(foxRange.max, rabbitRange.max);
 
     const opts: uPlot.Options = {
       width,
@@ -54,9 +54,9 @@ export function GeneChart() {
         { label: `${en.speciesRabbit} μ`, stroke: '#38bdf8', width: 2 },
         { label: 'R +σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
         { label: 'R -σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
-        { label: `${en.speciesWolf} μ`, stroke: '#f97316', width: 2 },
-        { label: 'W +σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
-        { label: 'W -σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
+        { label: `${en.speciesFox} μ`, stroke: '#f97316', width: 2 },
+        { label: 'F +σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
+        { label: 'F -σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
       ],
       cursor: { drag: { x: false, y: false } },
     };
@@ -85,7 +85,7 @@ export function GeneChart() {
     const samples = world.metrics;
     if (!plot || samples.length === 0) return;
 
-    const wolfRange = world.config.wolf.geneRanges[selectedGene];
+    const foxRange = world.config.fox.geneRanges[selectedGene];
     const rabbitRange = world.config.rabbit.geneRanges[selectedGene];
     const n = samples.length;
 
@@ -93,9 +93,9 @@ export function GeneChart() {
     const rMean = new Array<number | null>(n);
     const rHi = new Array<number | null>(n);
     const rLo = new Array<number | null>(n);
-    const wMean = new Array<number | null>(n);
-    const wHi = new Array<number | null>(n);
-    const wLo = new Array<number | null>(n);
+    const fMean = new Array<number | null>(n);
+    const fHi = new Array<number | null>(n);
+    const fLo = new Array<number | null>(n);
 
     for (let i = 0; i < n; i++) {
       const s = samples[i];
@@ -112,19 +112,19 @@ export function GeneChart() {
         rLo[i] = null;
       }
 
-      if (s.wolfCount > 0) {
-        const g = s.wolf.genes[selectedGene];
-        wMean[i] = g.mean;
-        wHi[i] = Math.min(wolfRange.max, g.mean + g.std);
-        wLo[i] = Math.max(wolfRange.min, g.mean - g.std);
+      if (s.foxCount > 0) {
+        const g = s.fox.genes[selectedGene];
+        fMean[i] = g.mean;
+        fHi[i] = Math.min(foxRange.max, g.mean + g.std);
+        fLo[i] = Math.max(foxRange.min, g.mean - g.std);
       } else {
-        wMean[i] = null;
-        wHi[i] = null;
-        wLo[i] = null;
+        fMean[i] = null;
+        fHi[i] = null;
+        fLo[i] = null;
       }
     }
 
-    plot.setData([ticks, rMean, rHi, rLo, wMean, wHi, wLo]);
+    plot.setData([ticks, rMean, rHi, rLo, fMean, fHi, fLo]);
   }, [world, selectedGene, uiVersion]);
 
   return (

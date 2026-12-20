@@ -23,7 +23,7 @@ export function App() {
   const setShowAboutModal = useSimStore((s) => s.setShowAboutModal);
 
   const latest = world.getLatestMetrics();
-  const { wolves, rabbits } = world.getSpeciesCounts();
+  const { foxes, rabbits } = world.getSpeciesCounts();
 
   return (
     <div className="app-shell">
@@ -37,9 +37,9 @@ export function App() {
               {en.tickLabel} <strong>{world.tick.toLocaleString()}</strong>
             </span>
             <span className="hud-stat">
-              <span className="dot wolf" />
-              {en.wolvesLabel} <strong>{wolves}</strong>
-              {world.extinction.wolfExtinctionTick !== null && (
+              <span className="dot fox" />
+              {en.foxesLabel} <strong>{foxes}</strong>
+              {world.extinction.foxExtinctionTick !== null && (
                 <span className="extinct-pill">{en.extinctBadge}</span>
               )}
             </span>
@@ -57,7 +57,7 @@ export function App() {
             <span className="hud-stat">
               {en.meanGenLabel}{' '}
               <strong>
-                {latest.wolf.meanGeneration.toFixed(1)}/{latest.rabbit.meanGeneration.toFixed(1)}
+                {latest.fox.meanGeneration.toFixed(1)}/{latest.rabbit.meanGeneration.toFixed(1)}
               </strong>
             </span>
             <button

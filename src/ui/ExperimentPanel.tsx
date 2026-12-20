@@ -47,12 +47,12 @@ function MedianCurvesChart({ results }: { results: ExperimentResults }) {
       data.push(cond.medianRabbitCurve);
 
       series.push({
-        label: `${cond.shortLabel} W`,
+        label: `${cond.shortLabel} F`,
         stroke: cond.color,
         width: 1.5,
         dash: [5, 3],
       });
-      data.push(cond.medianWolfCurve);
+      data.push(cond.medianFoxCurve);
     }
 
     const opts: uPlot.Options = {
@@ -100,7 +100,7 @@ function MedianCurvesChart({ results }: { results: ExperimentResults }) {
     <section className="panel-card">
       <h2 className="panel-card-title">{en.medianCurvesTitle}</h2>
       <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-        Solid = Median Rabbits, Dashed = Median Wolves
+        Solid = Median Rabbits, Dashed = Median Foxes
       </div>
       <div ref={hostRef} className="chart-container" />
     </section>

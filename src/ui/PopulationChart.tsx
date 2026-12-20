@@ -31,13 +31,13 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
   const plotH = Math.max(10, cssH - padT - padB);
 
   let maxR = 160;
-  let maxW = 50;
+  let maxF = 50;
   for (let i = 0; i < samples.length; i++) {
     if (samples[i].rabbitCount > maxR) maxR = samples[i].rabbitCount;
-    if (samples[i].wolfCount > maxW) maxW = samples[i].wolfCount;
+    if (samples[i].foxCount > maxF) maxF = samples[i].foxCount;
   }
   maxR = Math.ceil(maxR / 20) * 20;
-  maxW = Math.ceil(maxW / 10) * 10;
+  maxF = Math.ceil(maxF / 10) * 10;
 
   // Grid & axes
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
@@ -62,7 +62,7 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
   ctx.fillText(String(maxR), padL + plotW - 4, padT + plotH + 12);
 
   ctx.textAlign = 'right';
-  ctx.fillText(String(maxW), padL - 5, padT + 8);
+  ctx.fillText(String(maxF), padL - 5, padT + 8);
   ctx.fillText('0', padL - 5, padT + plotH);
 
   if (samples.length > 1) {
@@ -75,9 +75,9 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
       const prev = samples[i - 1];
       const curr = samples[i];
       const x1 = padL + (prev.rabbitCount / maxR) * plotW;
-      const y1 = padT + plotH - (prev.wolfCount / maxW) * plotH;
+      const y1 = padT + plotH - (prev.foxCount / maxF) * plotH;
       const x2 = padL + (curr.rabbitCount / maxR) * plotW;
-      const y2 = padT + plotH - (curr.wolfCount / maxW) * plotH;
+      const y2 = padT + plotH - (curr.foxCount / maxF) * plotH;
       const progress = (i - startIdx) / Math.max(1, total);
       const alpha = 0.12 + progress * 0.85;
       ctx.strokeStyle = `rgba(96, 165, 250, ${alpha.toFixed(3)})`;
@@ -90,7 +90,7 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
     // Current state head dot
     const last = samples[samples.length - 1];
     const hx = padL + (last.rabbitCount / maxR) * plotW;
-    const hy = padT + plotH - (last.wolfCount / maxW) * plotH;
+    const hy = padT + plotH - (last.foxCount / maxF) * plotH;
     ctx.fillStyle = '#f97316';
     ctx.beginPath();
     ctx.arc(hx, hy, 4, 0, Math.PI * 2);
@@ -149,7 +149,7 @@ export function PopulationChart() {
           fill: 'rgba(56, 189, 248, 0.08)',
         },
         {
-          label: en.wolvesLabel,
+          label: en.foxesLabel,
           stroke: '#f97316',
           width: 2,
           fill: 'rgba(249, 115, 22, 0.10)',
@@ -191,16 +191,16 @@ export function PopulationChart() {
       const n = samples.length;
       const ticks = new Float64Array(n);
       const rabbits = new Float64Array(n);
-      const wolves = new Float64Array(n);
+      const foxes = new Float64Array(n);
       const berries = new Float64Array(n);
       for (let i = 0; i < n; i++) {
         const s = samples[i];
         ticks[i] = s.tick;
         rabbits[i] = s.rabbitCount;
-        wolves[i] = s.wolfCount;
+        foxes[i] = s.foxCount;
         berries[i] = s.availableBerries;
       }
-      plot.setData([ticks, rabbits, wolves, berries]);
+      plot.setData([ticks, rabbits, foxes, berries]);
     }
 
     if (phaseCanvasRef.current) {

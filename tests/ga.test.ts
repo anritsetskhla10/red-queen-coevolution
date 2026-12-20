@@ -24,20 +24,20 @@ describe('M3: Steady-state GA reproduction and metrics', () => {
     expect(worldA.metrics[60].tick).toBe(600);
 
     // Reproduction should have produced generation > 1 animals
-    expect(worldA.stats.totalRabbitBirths + worldA.stats.totalWolfBirths).toBeGreaterThan(0);
+    expect(worldA.stats.totalRabbitBirths + worldA.stats.totalFoxBirths).toBeGreaterThan(0);
     const maxGen = worldA.animals.reduce((m, a) => Math.max(m, a.generation), 1);
     expect(maxGen).toBeGreaterThan(1);
 
     const csv = metricsToCsv(worldA.metrics);
     const lines = csv.split('\n');
     expect(lines.length).toBe(62);
-    expect(lines[0]).toContain('wolfCount,rabbitCount,availableBerries');
+    expect(lines[0]).toContain('foxCount,rabbitCount,availableBerries');
   });
 
   it('tracks asexual fallback births when animals are isolated', () => {
     const cfg = cloneConfig(DEFAULT_CONFIG);
     cfg.initialRabbits = 1;
-    cfg.initialWolves = 0;
+    cfg.initialFoxes = 0;
     cfg.initialBerries = 400;
     cfg.berryRegrowTicks = 30;
     cfg.rabbit.initialEnergyRatio = 0.95;
@@ -52,14 +52,14 @@ describe('M3: Steady-state GA reproduction and metrics', () => {
 
     expect(world.stats.asexualRabbitBirths).toBeGreaterThan(0);
     expect(world.stats.asexualBirths).toBe(
-      world.stats.asexualRabbitBirths + world.stats.asexualWolfBirths,
+      world.stats.asexualRabbitBirths + world.stats.asexualFoxBirths,
     );
   });
 
   it('keeps gene means within the initial distribution 95% interval over 5000 ticks in frozen mode', () => {
     const cfg = cloneConfig(DEFAULT_CONFIG);
     cfg.initialRabbits = 120;
-    cfg.initialWolves = 0; // Isolate rabbit frozen distribution over 5000 ticks
+    cfg.initialFoxes = 0; // Isolate rabbit frozen distribution over 5000 ticks
     cfg.initialBerries = 90;
     cfg.berryRegrowTicks = 240;
     cfg.rabbit.evolutionMode = 'frozen';
@@ -93,7 +93,7 @@ describe('M3: Steady-state GA reproduction and metrics', () => {
   it('increases mean speed under strong artificial selection on speed in evolving mode', () => {
     const cfg = cloneConfig(DEFAULT_CONFIG);
     cfg.initialRabbits = 140;
-    cfg.initialWolves = 0;
+    cfg.initialFoxes = 0;
     cfg.initialBerries = 110; // Scarcity rewards fast foragers
     cfg.berryNutrition = 55;
     cfg.berryRegrowTicks = 220;

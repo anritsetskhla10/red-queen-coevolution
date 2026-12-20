@@ -25,16 +25,16 @@ export interface SeedRunSummary {
   seed: number;
   coexistenceTicks: number;
   anyExtinction: boolean;
-  wolfExtinctionTick: number | null;
+  foxExtinctionTick: number | null;
   rabbitExtinctionTick: number | null;
-  finalWolfCount: number;
+  finalFoxCount: number;
   finalRabbitCount: number;
-  finalWolfDiversity: number;
+  finalFoxDiversity: number;
   finalRabbitDiversity: number;
   finalCombinedDiversity: number;
   ticksExecuted: number;
   /** Sampled population counts aligned to curveTicks. */
-  wolfCurve: number[];
+  foxCurve: number[];
   rabbitCurve: number[];
 }
 
@@ -54,15 +54,15 @@ export interface ConditionAggregate {
   color: string;
   runCount: number;
   extinctionRatePct: number;
-  wolfExtinctions: number;
+  foxExtinctions: number;
   rabbitExtinctions: number;
   coexistence: QuartileSummary;
   coexistenceValues: number[];
   finalDiversity: QuartileSummary;
   finalDiversityValues: number[];
-  finalWolfDiversityMedian: number;
+  finalFoxDiversityMedian: number;
   finalRabbitDiversityMedian: number;
-  medianWolfCurve: number[];
+  medianFoxCurve: number[];
   medianRabbitCurve: number[];
   runs: SeedRunSummary[];
 }
@@ -119,20 +119,20 @@ export function buildExperimentConditions(
         apply: (base) => {
           const cfg = cloneConfig(base);
           cfg.selectionOperator = 'tournament';
-          cfg.wolf.evolutionMode = 'evolving';
+          cfg.fox.evolutionMode = 'evolving';
           cfg.rabbit.evolutionMode = 'evolving';
           return cfg;
         },
       },
       {
         id: 'A2_rabbits_frozen',
-        label: 'A2: Wolves Evolving / Rabbits Frozen',
+        label: 'A2: Foxes Evolving / Rabbits Frozen',
         shortLabel: 'A2 R-Frozen',
         color: '#f97316',
         apply: (base) => {
           const cfg = cloneConfig(base);
           cfg.selectionOperator = 'tournament';
-          cfg.wolf.evolutionMode = 'evolving';
+          cfg.fox.evolutionMode = 'evolving';
           cfg.rabbit.evolutionMode = 'frozen';
           return cfg;
         },
@@ -140,14 +140,14 @@ export function buildExperimentConditions(
     ];
     if (includeConditionA3) {
       conditions.push({
-        id: 'A3_wolves_frozen',
-        label: 'A3: Rabbits Evolving / Wolves Frozen',
-        shortLabel: 'A3 W-Frozen',
+        id: 'A3_foxes_frozen',
+        label: 'A3: Rabbits Evolving / Foxes Frozen',
+        shortLabel: 'A3 F-Frozen',
         color: '#a78bfa',
         apply: (base) => {
           const cfg = cloneConfig(base);
           cfg.selectionOperator = 'tournament';
-          cfg.wolf.evolutionMode = 'frozen';
+          cfg.fox.evolutionMode = 'frozen';
           cfg.rabbit.evolutionMode = 'evolving';
           return cfg;
         },
@@ -165,7 +165,7 @@ export function buildExperimentConditions(
       apply: (base) => {
         const cfg = cloneConfig(base);
         cfg.selectionOperator = 'tournament';
-        cfg.wolf.evolutionMode = 'evolving';
+        cfg.fox.evolutionMode = 'evolving';
         cfg.rabbit.evolutionMode = 'evolving';
         return cfg;
       },
@@ -178,7 +178,7 @@ export function buildExperimentConditions(
       apply: (base) => {
         const cfg = cloneConfig(base);
         cfg.selectionOperator = 'roulette';
-        cfg.wolf.evolutionMode = 'evolving';
+        cfg.fox.evolutionMode = 'evolving';
         cfg.rabbit.evolutionMode = 'evolving';
         return cfg;
       },
@@ -272,7 +272,6 @@ export function mannWhitneyU(
       j++;
     }
     const tieCount = j - i;
-    // 1-based average rank for tied block [i, j-1]
     const avgRank = (i + 1 + j) * 0.5;
     for (let k = i; k < j; k++) {
       if (combined[k].group === 0) {
@@ -301,7 +300,6 @@ export function mannWhitneyU(
 
   const sigma = Math.sqrt(variance);
   const diff = Math.abs(u1 - meanU);
-  // Continuity correction of 0.5 when diff > 0
   const z = diff > 0.5 ? (diff - 0.5) / sigma : 0;
   const pValue = Math.min(1, Math.max(0, erfc(z / Math.SQRT2)));
 
@@ -339,33 +337,31 @@ export function runSingleConditionSeed(
     world.step();
     ticksExecuted++;
 
-    // If both species are extinct, no further dynamics are possible; remaining curve points are 0
     if (
-      world.extinction.wolfExtinctionTick !== null &&
+      world.extinction.foxExtinctionTick !== null &&
       world.extinction.rabbitExtinctionTick !== null
     ) {
       break;
     }
   }
 
-  const wExt = world.extinction.wolfExtinctionTick;
+  const fExt = world.extinction.foxExtinctionTick;
   const rExt = world.extinction.rabbitExtinctionTick;
-  const coexistenceTicks = Math.min(wExt ?? tickLimit, rExt ?? tickLimit);
-  const anyExtinction = wExt !== null || rExt !== null;
+  const coexistenceTicks = Math.min(fExt ?? tickLimit, rExt ?? tickLimit);
+  const anyExtinction = fExt !== null || rExt !== null;
 
   const expectedPoints = Math.floor(tickLimit / curveStride) + 1;
-  const wolfCurve = new Array<number>(expectedPoints).fill(0);
+  const foxCurve = new Array<number>(expectedPoints).fill(0);
   const rabbitCurve = new Array<number>(expectedPoints).fill(0);
 
   for (let i = 0; i < world.metrics.length && i < expectedPoints; i++) {
-    wolfCurve[i] = world.metrics[i].wolfCount;
+    foxCurve[i] = world.metrics[i].foxCount;
     rabbitCurve[i] = world.metrics[i].rabbitCount;
   }
 
-  // Final diversity sampled at end of run (live species metrics; 0 if extinct)
   const finalSample = world.recordMetricsSample();
   const live = world.getSpeciesCounts();
-  const finalWolfDiv = finalSample.wolf.diversityIndex;
+  const finalFoxDiv = finalSample.fox.diversityIndex;
   const finalRabbitDiv = finalSample.rabbit.diversityIndex;
 
   return {
@@ -373,15 +369,15 @@ export function runSingleConditionSeed(
     seed,
     coexistenceTicks,
     anyExtinction,
-    wolfExtinctionTick: wExt,
+    foxExtinctionTick: fExt,
     rabbitExtinctionTick: rExt,
-    finalWolfCount: live.wolves,
+    finalFoxCount: live.foxes,
     finalRabbitCount: live.rabbits,
-    finalWolfDiversity: finalWolfDiv,
+    finalFoxDiversity: finalFoxDiv,
     finalRabbitDiversity: finalRabbitDiv,
-    finalCombinedDiversity: (finalWolfDiv + finalRabbitDiv) * 0.5,
+    finalCombinedDiversity: (finalFoxDiv + finalRabbitDiv) * 0.5,
     ticksExecuted,
-    wolfCurve,
+    foxCurve,
     rabbitCurve,
   };
 }
@@ -393,27 +389,27 @@ export function aggregateCondition(
 ): ConditionAggregate {
   const runCount = runs.length;
   const extCount = runs.filter((r) => r.anyExtinction).length;
-  const wolfExtinctions = runs.filter((r) => r.wolfExtinctionTick !== null).length;
+  const foxExtinctions = runs.filter((r) => r.foxExtinctionTick !== null).length;
   const rabbitExtinctions = runs.filter((r) => r.rabbitExtinctionTick !== null).length;
 
   const coexValues = runs.map((r) => r.coexistenceTicks);
   const divValues = runs.map((r) => r.finalCombinedDiversity);
-  const wDivValues = runs.map((r) => r.finalWolfDiversity);
+  const fDivValues = runs.map((r) => r.finalFoxDiversity);
   const rDivValues = runs.map((r) => r.finalRabbitDiversity);
 
-  const medianWolfCurve = new Array<number>(curveLength);
+  const medianFoxCurve = new Array<number>(curveLength);
   const medianRabbitCurve = new Array<number>(curveLength);
-  const bufW = new Array<number>(runCount);
+  const bufF = new Array<number>(runCount);
   const bufR = new Array<number>(runCount);
 
   for (let i = 0; i < curveLength; i++) {
     for (let j = 0; j < runCount; j++) {
-      bufW[j] = runs[j].wolfCurve[i] ?? 0;
+      bufF[j] = runs[j].foxCurve[i] ?? 0;
       bufR[j] = runs[j].rabbitCurve[i] ?? 0;
     }
-    bufW.sort((a, b) => a - b);
+    bufF.sort((a, b) => a - b);
     bufR.sort((a, b) => a - b);
-    medianWolfCurve[i] = quantileSorted(bufW, 0.5);
+    medianFoxCurve[i] = quantileSorted(bufF, 0.5);
     medianRabbitCurve[i] = quantileSorted(bufR, 0.5);
   }
 
@@ -424,15 +420,15 @@ export function aggregateCondition(
     color: spec.color,
     runCount,
     extinctionRatePct: runCount > 0 ? (extCount / runCount) * 100 : 0,
-    wolfExtinctions,
+    foxExtinctions,
     rabbitExtinctions,
     coexistence: computeQuartiles(coexValues),
     coexistenceValues: coexValues,
     finalDiversity: computeQuartiles(divValues),
     finalDiversityValues: divValues,
-    finalWolfDiversityMedian: computeQuartiles(wDivValues).median,
+    finalFoxDiversityMedian: computeQuartiles(fDivValues).median,
     finalRabbitDiversityMedian: computeQuartiles(rDivValues).median,
-    medianWolfCurve,
+    medianFoxCurve,
     medianRabbitCurve,
     runs,
   };
@@ -501,7 +497,6 @@ export function runExperimentBatch(
     aggregates.push(aggregateCondition(cond, condRuns, curveLength));
   }
 
-  // Pairwise Mann-Whitney U comparisons against Condition 0 (baseline)
   const comparisons: PairwiseComparison[] = [];
   for (let i = 1; i < aggregates.length; i++) {
     const base = aggregates[0];
@@ -535,11 +530,11 @@ export function experimentResultsToCsv(results: ExperimentResults): string {
     'seed',
     'coexistenceTicks',
     'anyExtinction',
-    'wolfExtinctionTick',
+    'foxExtinctionTick',
     'rabbitExtinctionTick',
-    'finalWolfCount',
+    'finalFoxCount',
     'finalRabbitCount',
-    'finalWolfDiversity',
+    'finalFoxDiversity',
     'finalRabbitDiversity',
     'finalCombinedDiversity',
   ];
@@ -555,11 +550,11 @@ export function experimentResultsToCsv(results: ExperimentResults): string {
           run.seed,
           run.coexistenceTicks,
           run.anyExtinction ? 1 : 0,
-          run.wolfExtinctionTick ?? '',
+          run.foxExtinctionTick ?? '',
           run.rabbitExtinctionTick ?? '',
-          run.finalWolfCount,
+          run.finalFoxCount,
           run.finalRabbitCount,
-          run.finalWolfDiversity.toFixed(5),
+          run.finalFoxDiversity.toFixed(5),
           run.finalRabbitDiversity.toFixed(5),
           run.finalCombinedDiversity.toFixed(5),
         ].join(','),

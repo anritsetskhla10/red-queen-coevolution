@@ -2,17 +2,31 @@ import { GeneName } from '../sim/config';
 
 export const en = {
   appTitle: 'Red Queen Co-evolution',
-  appSubtitle: 'Predator–Prey Steady-State Genetic Algorithm Simulator',
+  appSubtitle: 'Fox–Rabbit Steady-State Genetic Algorithm Simulator',
 
   // Header & HUD
   tickLabel: 'Tick',
-  wolvesLabel: 'Wolves',
+  foxesLabel: 'Foxes',
   rabbitsLabel: 'Rabbits',
   berriesLabel: 'Berries',
   diversityLabel: 'Diversity',
   meanGenLabel: 'Gen',
   aboutButton: 'Guide',
   extinctBadge: 'EXTINCT',
+
+  // Canvas Legend, Zoom & Behavior States
+  legendFox: 'Fox (Predator)',
+  legendRabbit: 'Rabbit (Prey)',
+  legendBerryRipe: 'Ripe Bush',
+  legendBerryEmpty: 'Regrowing',
+  legendHint: 'Click to inspect · Scroll to zoom',
+  resetView: 'Fit View',
+  stateHunting: 'Hunting',
+  stateFleeing: 'Fleeing',
+  stateForaging: 'Foraging',
+  stateMating: 'Seeking Mate',
+  stateWandering: 'Wandering',
+  behaviorLabel: 'Activity',
 
   // Tabs
   tabControls: 'Controls',
@@ -44,7 +58,7 @@ export const en = {
   mutationRateLabel: 'Mutation Rate',
   mutationSigmaLabel: 'Mutation σ (Range Fraction)',
   crossoverLabel: 'Uniform Crossover',
-  wolfModeLabel: 'Wolf Mode',
+  foxModeLabel: 'Fox Mode',
   rabbitModeLabel: 'Rabbit Mode',
   modeEvolving: 'Evolving',
   modeFrozen: 'Frozen',
@@ -52,13 +66,14 @@ export const en = {
   // Display toggles
   sectionDisplay: 'Display Overlays',
   visionConesLabel: 'Vision Cones',
+  energyBarsLabel: 'Energy Bars',
   fpsOverlayLabel: 'FPS Overlay',
   selectionTrailLabel: 'Selected Trail',
 
   // Initial counts
   sectionInitialCounts: 'Initial Ecosystem (Reset to Apply)',
   initialRabbitsLabel: 'Initial Rabbits',
-  initialWolvesLabel: 'Initial Wolves',
+  initialFoxesLabel: 'Initial Foxes',
   initialBerriesLabel: 'Berry Bushes',
 
   // Export
@@ -68,9 +83,9 @@ export const en = {
 
   // Charts
   populationChartTitle: 'Population Dynamics (Lotka–Volterra)',
-  phasePlotTitle: 'Phase Space Trajectory (Rabbits vs Wolves)',
+  phasePlotTitle: 'Phase Space Trajectory (Rabbits vs Foxes)',
   phaseXAxis: 'Rabbits (Prey)',
-  phaseYAxis: 'Wolves (Predators)',
+  phaseYAxis: 'Foxes (Predators)',
   geneChartTitle: 'Trait Evolution (Mean ± 1σ)',
   selectGeneLabel: 'Gene',
 
@@ -88,9 +103,9 @@ export const en = {
   // Inspector
   inspectorEmptyTitle: 'No Animal Selected',
   inspectorEmptyHint:
-    'Click any wolf or rabbit on the canvas to inspect its genome, fitness, lineage, and trait values relative to its species mean.',
+    'Click any fox or rabbit on the canvas to inspect its genome, fitness, lineage, and trait values relative to its species mean.',
   inspectorDeadNotice: 'This animal is no longer alive. Click another animal to inspect.',
-  speciesWolf: 'Wolf',
+  speciesFox: 'Fox',
   speciesRabbit: 'Rabbit',
   followCamera: 'Follow Camera',
   unfollowCamera: 'Unfollow',
@@ -106,7 +121,7 @@ export const en = {
   founderParent: 'Founder',
   genomeBreakdownTitle: 'Genome vs Species Mean',
   speciesMeanLegend: 'Vertical tick = species mean',
-  ignoredByWolves: '(inherited, unused by wolves)',
+  ignoredByFoxes: '(inherited, unused by foxes)',
 
   // Experiments
   experimentsTitle: 'Headless Batch Experiments',
@@ -114,14 +129,14 @@ export const en = {
   experimentTypeLabel: 'Experiment Design',
   experimentAName: 'Exp A: Co-evolution vs One-Sided',
   experimentADesc:
-    'Compares Both Evolving (A1) vs Wolves Evolving / Rabbits Frozen (A2) vs Rabbits Evolving / Wolves Frozen (A3) on identical seeds.',
+    'Compares Both Evolving (A1) vs Foxes Evolving / Rabbits Frozen (A2) vs Rabbits Evolving / Foxes Frozen (A3) on identical seeds.',
   experimentBName: 'Exp B: Tournament vs Roulette',
   experimentBDesc:
     'Compares Tournament (k=3) vs Fitness-Proportional Roulette selection with both species evolving on identical seeds.',
   seedsCountLabel: 'Seeds (Paired)',
   baseSeedLabel: 'Base Seed',
   tickLimitLabel: 'Tick Limit',
-  includeConditionA3Label: 'Include A3 (Rabbits evolving, Wolves frozen)',
+  includeConditionA3Label: 'Include A3 (Rabbits evolving, Foxes frozen)',
   runExperiment: 'Run Experiment',
   cancelExperiment: 'Cancel',
   progressLabel: 'Progress',
@@ -146,11 +161,11 @@ export const en = {
   aboutClose: 'Close',
   aboutStoryTitle: 'The Red Queen Effect',
   aboutStoryBody:
-    'In evolutionary biology, the Red Queen hypothesis states that species must continuously adapt simply to maintain relative fitness against co-evolving adversaries. In this simulator, wolves and rabbits co-evolve via a steady-state genetic algorithm: mutual adaptation yields balanced predator–prey oscillations, whereas freezing one species destabilizes the ecosystem.',
+    'In evolutionary biology, the Red Queen hypothesis states that species must continuously adapt simply to maintain relative fitness against co-evolving adversaries. In this simulator, red foxes and rabbits co-evolve via a steady-state genetic algorithm: mutual adaptation yields balanced predator–prey oscillations, whereas freezing one species destabilizes the ecosystem.',
   aboutGenesTitle: 'Chromosome (7 Continuous Genes)',
   aboutGenesItems: [
     'Speed: Desired maximum velocity; effective speed is speed / √size, traded against quadratic movement cost (kMove · size · |v|²).',
-    'Vision Radius: Forward sensory range (wolf 120°, rabbit 240°), traded against continuous sensory cost (kVision · visionRadius).',
+    'Vision Radius: Forward sensory range (fox 120°, rabbit 240°), traded against continuous sensory cost (kVision · visionRadius).',
     'Body Size: Increases energy capacity and capture/resistance odds, traded against higher metabolism and slower acceleration.',
     'Flee / Food / Mate / Wander Weights: Normalized steering weights controlling evasion, foraging/pursuit, mate seeking, and exploration.',
   ],

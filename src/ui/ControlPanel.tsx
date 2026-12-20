@@ -20,6 +20,7 @@ export function ControlPanel() {
   const seed = useSimStore((s) => s.seed);
   const config = useSimStore((s) => s.config);
   const showVisionCones = useSimStore((s) => s.showVisionCones);
+  const showEnergyBars = useSimStore((s) => s.showEnergyBars);
   const showFps = useSimStore((s) => s.showFps);
   const showTrail = useSimStore((s) => s.showTrail);
 
@@ -36,6 +37,7 @@ export function ControlPanel() {
   const setSpeciesMode = useSimStore((s) => s.setSpeciesMode);
   const setInitialCounts = useSimStore((s) => s.setInitialCounts);
   const setShowVisionCones = useSimStore((s) => s.setShowVisionCones);
+  const setShowEnergyBars = useSimStore((s) => s.setShowEnergyBars);
   const setShowFps = useSimStore((s) => s.setShowFps);
   const setShowTrail = useSimStore((s) => s.setShowTrail);
   const applyPreset = useSimStore((s) => s.applyPreset);
@@ -201,21 +203,21 @@ export function ControlPanel() {
 
         <div className="field-row">
           <span className="field-label">
-            <span className="dot wolf" style={{ marginRight: 6 }} />
-            {en.wolfModeLabel}
+            <span className="dot fox" style={{ marginRight: 6 }} />
+            {en.foxModeLabel}
           </span>
           <div className="segmented" style={{ width: 170 }}>
             <button
               type="button"
-              className={config.wolf.evolutionMode === 'evolving' ? 'active' : ''}
-              onClick={() => setSpeciesMode('wolf', 'evolving')}
+              className={config.fox.evolutionMode === 'evolving' ? 'active' : ''}
+              onClick={() => setSpeciesMode('fox', 'evolving')}
             >
               {en.modeEvolving}
             </button>
             <button
               type="button"
-              className={config.wolf.evolutionMode === 'frozen' ? 'active' : ''}
-              onClick={() => setSpeciesMode('wolf', 'frozen')}
+              className={config.fox.evolutionMode === 'frozen' ? 'active' : ''}
+              onClick={() => setSpeciesMode('fox', 'frozen')}
             >
               {en.modeFrozen}
             </button>
@@ -258,7 +260,7 @@ export function ControlPanel() {
       {/* Display Toggles */}
       <section className="panel-card">
         <h2 className="panel-card-title">{en.sectionDisplay}</h2>
-        <div className="btn-row" style={{ gap: 14 }}>
+        <div className="btn-row" style={{ gap: 12 }}>
           <label className="checkbox-row">
             <input
               type="checkbox"
@@ -266,6 +268,14 @@ export function ControlPanel() {
               onChange={(e) => setShowVisionCones(e.target.checked)}
             />
             {en.visionConesLabel}
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={showEnergyBars}
+              onChange={(e) => setShowEnergyBars(e.target.checked)}
+            />
+            {en.energyBarsLabel}
           </label>
           <label className="checkbox-row">
             <input
@@ -302,14 +312,14 @@ export function ControlPanel() {
             />
           </div>
           <div className="count-field">
-            <label htmlFor="init-wolves">{en.initialWolvesLabel}</label>
+            <label htmlFor="init-foxes">{en.initialFoxesLabel}</label>
             <input
-              id="init-wolves"
+              id="init-foxes"
               type="number"
               min={0}
               max={150}
-              value={config.initialWolves}
-              onChange={(e) => setInitialCounts({ wolves: Number(e.target.value) })}
+              value={config.initialFoxes}
+              onChange={(e) => setInitialCounts({ foxes: Number(e.target.value) })}
             />
           </div>
           <div className="count-field">

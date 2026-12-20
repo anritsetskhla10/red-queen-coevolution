@@ -38,10 +38,21 @@ export function GenomeInspector() {
 
   const spCfg = getSpeciesConfig(world.config, animal.species);
   const latest = world.getLatestMetrics();
-  const speciesMetrics = animal.species === 'wolf' ? latest.wolf : latest.rabbit;
+  const speciesMetrics = animal.species === 'fox' ? latest.fox : latest.rabbit;
   const fitness = computeFitness(animal, world.config);
   const energyPct = Math.max(0, Math.min(100, (animal.energy / animal.maxEnergy) * 100));
-  const accentColor = animal.species === 'wolf' ? '#f97316' : '#38bdf8';
+  const accentColor = animal.species === 'fox' ? '#f97316' : '#38bdf8';
+
+  const activityText =
+    animal.behaviorState === 'flee'
+      ? en.stateFleeing
+      : animal.behaviorState === 'food'
+        ? animal.species === 'fox'
+          ? en.stateHunting
+          : en.stateForaging
+        : animal.behaviorState === 'mate'
+          ? en.stateMating
+          : en.stateWandering;
 
   const parentText =
     animal.parentIds[0] === null
@@ -56,7 +67,7 @@ export function GenomeInspector() {
         <div className="inspector-header">
           <span className={`species-badge ${animal.species}`}>
             <span className={`dot ${animal.species}`} />
-            {animal.species === 'wolf' ? en.speciesWolf : en.speciesRabbit} #{animal.id}
+            {animal.species === 'fox' ? en.speciesFox : en.speciesRabbit} #{animal.id}
           </span>
           <div className="btn-row">
             <button
@@ -111,9 +122,15 @@ export function GenomeInspector() {
           </div>
         </div>
 
-        <div className="meta-item">
-          <span className="field-label">{en.parentsLabel}</span>
-          <span className="field-value">{parentText}</span>
+        <div className="meta-grid">
+          <div className="meta-item">
+            <span className="field-label">{en.behaviorLabel}</span>
+            <span className="field-value">{activityText}</span>
+          </div>
+          <div className="meta-item">
+            <span className="field-label">{en.parentsLabel}</span>
+            <span className="field-value">{parentText}</span>
+          </div>
         </div>
       </section>
 
@@ -131,14 +148,14 @@ export function GenomeInspector() {
           const mean = speciesMetrics.genes[gene].mean;
           const pct = normalizeGene(gene, val, animal.species, world.config) * 100;
           const meanPct = normalizeGene(gene, mean, animal.species, world.config) * 100;
-          const unused = animal.species === 'wolf' && gene === 'fleeWeight';
+          const unused = animal.species === 'fox' && gene === 'fleeWeight';
 
           return (
             <div key={gene} className="gene-row" style={{ opacity: unused ? 0.55 : 1 }}>
               <div className="gene-row-top">
                 <span className="field-label">
                   {en.genes[gene]}{' '}
-                  {unused && <span style={{ fontSize: 10 }}>{en.ignoredByWolves}</span>}
+                  {unused && <span style={{ fontSize: 10 }}>{en.ignoredByFoxes}</span>}
                 </span>
                 <span className="field-value">
                   {gene === 'visionRadius' ? val.toFixed(1) : val.toFixed(2)}{' '}

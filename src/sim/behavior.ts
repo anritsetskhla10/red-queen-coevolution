@@ -1,12 +1,12 @@
 import { SimConfig, getSpeciesConfig } from './config';
-import { Animal, BerryBush } from './entities';
+import { Animal, BehaviorState, BerryBush } from './entities';
 import { SeededRng } from './rng';
 import { SpatialHash, toroidalDelta } from './spatialHash';
 
 export interface SteeringContext {
   config: SimConfig;
   rng: SeededRng;
-  wolfGrid: SpatialHash<Animal>;
+  foxGrid: SpatialHash<Animal>;
   rabbitGrid: SpatialHash<Animal>;
   berryGrid: SpatialHash<BerryBush>;
   /** Reusable scratch buffers to prevent per-tick allocations. */
@@ -19,6 +19,7 @@ export interface SteeringOutput {
   vx: number;
   vy: number;
   speedMag: number;
+  behaviorState: BehaviorState;
 }
 
 export function wrapAngle(angle: number): number {
@@ -53,7 +54,7 @@ export function computeSteering(
   ctx: SteeringContext,
   out: SteeringOutput,
 ): SteeringOutput {
-  const { config, rng, wolfGrid, rabbitGrid, berryGrid, scratchAnimals, scratchBerries } = ctx;
+  const { config, rng, foxGrid, rabbitGrid, berryGrid, scratchAnimals, scratchBerries } = ctx;
   const spCfg = getSpeciesConfig(config, animal.species);
   const genome = animal.genome;
   const visionRadius = genome.visionRadius;
@@ -76,14 +77,14 @@ export function computeSteering(
   let mateY = 0;
   let hasMate = false;
 
-  // 1. Flee vector (rabbits only): inverse-distance weighted away from visible wolves
+  // 1. Flee vector (rabbits only): inverse-distance weighted away from visible foxes
   if (animal.species === 'rabbit' && genome.fleeWeight > 0) {
-    wolfGrid.queryRadiusInto(animal.x, animal.y, visionRadius, scratchAnimals);
+    foxGrid.queryRadiusInto(animal.x, animal.y, visionRadius, scratchAnimals);
     for (let i = 0; i < scratchAnimals.length; i++) {
-      const wolf = scratchAnimals[i];
-      if (wolf.energy <= 0) continue;
-      const dx = toroidalDelta(animal.x, wolf.x, w);
-      const dy = toroidalDelta(animal.y, wolf.y, h);
+      const fox = scratchAnimals[i];
+      if (fox.energy <= 0) continue;
+      const dx = toroidalDelta(animal.x, fox.x, w);
+      const dy = toroidalDelta(animal.y, fox.y, h);
       const distSq = dx * dx + dy * dy;
       if (!isInVisionCone(dx, dy, distSq, cosHeading, sinHeading, cosHalfAngle)) continue;
 
@@ -133,7 +134,7 @@ export function computeSteering(
         }
       }
     } else {
-      // Wolf pursues nearest visible rabbit with simple linear lead prediction
+      // Fox pursues nearest visible rabbit with simple linear lead prediction
       rabbitGrid.queryRadiusInto(animal.x, animal.y, visionRadius, scratchAnimals);
       let nearestDistSq = Infinity;
       let targetRabbit: Animal | null = null;
@@ -154,7 +155,7 @@ export function computeSteering(
       }
       if (targetRabbit !== null) {
         const dist = Math.sqrt(nearestDistSq);
-        const leadTicks = Math.min(config.wolfLeadMaxTicks, dist / Math.max(maxSpeed, 0.25));
+        const leadTicks = Math.min(config.foxLeadMaxTicks, dist / Math.max(maxSpeed, 0.25));
         const predDx = targetDx + targetRabbit.vx * leadTicks;
         const predDy = targetDy + targetRabbit.vy * leadTicks;
         const predMag = Math.hypot(predDx, predDy);
@@ -175,7 +176,7 @@ export function computeSteering(
   const selfReady =
     animal.energy >= spCfg.reproThreshold * animal.maxEnergy && animal.reproCooldown <= 0;
   if (selfReady && genome.mateWeight > 0) {
-    const sameGrid = animal.species === 'wolf' ? wolfGrid : rabbitGrid;
+    const sameGrid = animal.species === 'fox' ? foxGrid : rabbitGrid;
     sameGrid.queryRadiusInto(animal.x, animal.y, visionRadius, scratchAnimals);
     let nearestDistSq = Infinity;
     let bestDx = 0;
@@ -235,9 +236,19 @@ export function computeSteering(
   const speedFactor = hasFlee || hasFood ? 1.0 : hasMate ? 0.85 : 0.65;
   const speedMag = maxSpeed * speedFactor;
 
+  let behaviorState: BehaviorState = 'wander';
+  if (hasFlee) {
+    behaviorState = 'flee';
+  } else if (hasFood) {
+    behaviorState = 'food';
+  } else if (hasMate) {
+    behaviorState = 'mate';
+  }
+
   out.heading = nextHeading;
   out.speedMag = speedMag;
   out.vx = Math.cos(nextHeading) * speedMag;
   out.vy = Math.sin(nextHeading) * speedMag;
+  out.behaviorState = behaviorState;
   return out;
 }

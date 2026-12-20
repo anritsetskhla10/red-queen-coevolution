@@ -1,6 +1,8 @@
 import { Species } from './config';
 import { Genome } from './genome';
 
+export type BehaviorState = 'wander' | 'food' | 'flee' | 'mate';
+
 export interface Animal {
   id: number;
   species: Species;
@@ -20,6 +22,7 @@ export interface Animal {
   attackCooldown: number;
   wanderAngle: number;
   birthTick: number;
+  behaviorState: BehaviorState;
   genome: Genome;
 }
 
@@ -40,5 +43,12 @@ export interface DeathEvent {
   heading: number;
   species: Species;
   size: number;
+  cause: 'predation' | 'natural';
+  tick: number;
+}
+
+export interface ForageEvent {
+  x: number;
+  y: number;
   tick: number;
 }

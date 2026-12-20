@@ -11,7 +11,7 @@ A 100% client-side scientific predator–prey co-evolution simulator built with 
 
 ## Why the Red Queen Matters for Game-AI Balancing
 
-Hand-tuning multi-agent game ecosystems is notoriously brittle: buff predators slightly and prey go extinct; buff prey and predators starve. In nature, the **Red Queen Effect** solves this automatically through **antagonistic co-evolution**: as wolves adapt to hunt more effectively, rabbits continuously adapt to evade, keeping both populations locked in dynamic, oscillating balance without a central designer.
+Hand-tuning multi-agent game ecosystems is notoriously brittle: buff predators slightly and prey go extinct; buff prey and predators starve. In nature, the **Red Queen Effect** solves this automatically through **antagonistic co-evolution**: as red foxes adapt to hunt more effectively, rabbits continuously adapt to evade, keeping both populations locked in dynamic, oscillating balance without a central designer.
 
 This simulator lets you observe that mechanism in real time—and break it on command—by demonstrating two core experimental claims:
 1. **Co-evolution vs One-Sided Evolution:** Mutual adaptation sustains adaptive coexistence, whereas freezing one species' genome distribution destabilizes predation dynamics (predator over-exploitation when prey are frozen).
@@ -23,9 +23,9 @@ This simulator lets you observe that mechanism in real time—and break it on co
 
 - **Pure, Deterministic Simulation Engine (`src/sim/`):** Zero DOM/React imports; seeded `mulberry32` PRNG + Box–Muller Gaussian sampling guarantee bit-for-bit identical runs on the main thread, Web Worker, and Node CLI.
 - **Spatial Hash Toroidal World:** `1600 × 1000` wrap-around ecosystem with an O(1)-average toroidal spatial hash grid (no O(n²) neighbor loops).
-- **Procedural 2D Canvas Renderer:** Top-down animated wolves (4-leg gait cycle, swaying tail), bounding rabbits, leafy regrowing berry bushes, birth pop animations, death fade-outs, vision cones, selection trails, and smooth camera follow at 60 FPS.
+- **Procedural 2D Canvas Renderer:** High-contrast top-down animated red foxes (russet coat, white-tipped swaying bushy tail, black-tipped pointed ears, 4 animated dark-socked paws), snow-white bounding rabbits with pink-lined ears, clearly distinguishable ripe vs depleted berry bushes, hunt/flee visual cues, predation bursts, forage sparkles, energy bars, hover tooltips, smooth zoom/pan, vision cones, selection trails, and camera follow at 60 FPS.
 - **Live Telemetry & Inspection:**
-  - Real-time **uPlot** Lotka–Volterra population chart + **Phase-Space Trajectory** plot (Rabbits vs Wolves).
+  - Real-time **uPlot** Lotka–Volterra population chart + **Phase-Space Trajectory** plot (Rabbits vs Foxes).
   - **Trait Evolution Chart** showing per-gene **mean ± 1σ bands** for both species.
   - **Genome Inspector** displaying fitness, lineage, energy bar, and all 7 genes positioned against the live species mean.
   - **One-Click Demo Presets** (`Default`, `One-Sided Collapse`, `Roulette Collapse`) and **CSV / JSON export**.

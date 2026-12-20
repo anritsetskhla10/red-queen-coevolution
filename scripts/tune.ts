@@ -5,20 +5,20 @@ import { World } from '../src/sim/world';
 interface RunResult {
   seed: number;
   coexistenceTicks: number;
-  wolfExtinct: boolean;
+  foxExtinct: boolean;
   rabbitExtinct: boolean;
-  finalWolves: number;
+  finalFoxes: number;
   finalRabbits: number;
-  maxWolves: number;
+  maxFoxes: number;
   maxRabbits: number;
   oscillationPairs: number;
   rabbitAmp: number;
-  wolfAmp: number;
-  finalWolfDiv: number;
+  foxAmp: number;
+  finalFoxDiv: number;
   finalRabbitDiv: number;
-  finalWolfSpeed: number;
-  finalWolfVision: number;
-  finalWolfSize: number;
+  finalFoxSpeed: number;
+  finalFoxVision: number;
+  finalFoxSize: number;
   finalRabbitSpeed: number;
   finalRabbitVision: number;
   finalRabbitSize: number;
@@ -26,7 +26,6 @@ interface RunResult {
   ticksExecuted: number;
 }
 
-/** Smooths a time series with a simple moving average window to detect ecological peaks. */
 function movingAverage(values: number[], window: number): number[] {
   const out = new Array<number>(values.length);
   let sum = 0;
@@ -38,7 +37,6 @@ function movingAverage(values: number[], window: number): number[] {
   return out;
 }
 
-/** Finds local peaks separated by at least `minSep` samples with prominence >= `minProm` over `promWindow`. */
 function findPeaks(
   series: number[],
   minSep: number,
@@ -74,25 +72,23 @@ function countPredatorPreyCycles(samples: readonly MetricsSample[]): number {
     samples.map((s) => s.rabbitCount),
     20,
   );
-  const wolves = movingAverage(
-    samples.map((s) => s.wolfCount),
+  const foxes = movingAverage(
+    samples.map((s) => s.foxCount),
     20,
   );
 
-  // Min separation: 80 samples (800 ticks); prominence window: 180 samples (1800 ticks)
   const rPeaks = findPeaks(rabbits, 80, 15, 180);
-  const wPeaks = findPeaks(wolves, 80, 5, 180);
+  const fPeaks = findPeaks(foxes, 80, 5, 180);
 
   let pairs = 0;
-  let wIdx = 0;
+  let fIdx = 0;
   for (const rp of rPeaks) {
-    while (wIdx < wPeaks.length && wPeaks[wIdx] <= rp + 5) {
-      wIdx++;
+    while (fIdx < fPeaks.length && fPeaks[fIdx] <= rp + 5) {
+      fIdx++;
     }
-    // Delayed wolf peak within 50..2500 ticks (5..250 samples) after rabbit peak
-    if (wIdx < wPeaks.length && wPeaks[wIdx] - rp <= 250) {
+    if (fIdx < fPeaks.length && fPeaks[fIdx] - rp <= 250) {
       pairs++;
-      wIdx++;
+      fIdx++;
     }
   }
   return pairs;
@@ -100,53 +96,52 @@ function countPredatorPreyCycles(samples: readonly MetricsSample[]): number {
 
 function runSingle(config: SimConfig, seed: number, maxTicks: number): RunResult {
   const world = new World(config, seed);
-  let maxWolves = 0;
+  let maxFoxes = 0;
   let maxRabbits = 0;
 
   let ticksExecuted = 0;
   for (let t = 0; t < maxTicks; t++) {
     world.step();
     ticksExecuted++;
-    if (world.extinction.wolfExtinctionTick !== null || world.extinction.rabbitExtinctionTick !== null) {
+    if (world.extinction.foxExtinctionTick !== null || world.extinction.rabbitExtinctionTick !== null) {
       break;
     }
   }
 
   for (const s of world.metrics) {
-    if (s.wolfCount > maxWolves) maxWolves = s.wolfCount;
+    if (s.foxCount > maxFoxes) maxFoxes = s.foxCount;
     if (s.rabbitCount > maxRabbits) maxRabbits = s.rabbitCount;
   }
 
-  const wExt = world.extinction.wolfExtinctionTick;
+  const fExt = world.extinction.foxExtinctionTick;
   const rExt = world.extinction.rabbitExtinctionTick;
-  const coexistenceTicks = Math.min(wExt ?? maxTicks, rExt ?? maxTicks);
+  const coexistenceTicks = Math.min(fExt ?? maxTicks, rExt ?? maxTicks);
 
   const last = world.getLatestMetrics();
   const liveCounts = world.getSpeciesCounts();
-  // Measure oscillation amplitude over surviving window (after initial 500-tick transient)
   const steady = world.metrics.filter((s) => s.tick >= 500);
   const rVals = steady.map((s) => s.rabbitCount);
-  const wVals = steady.map((s) => s.wolfCount);
+  const fVals = steady.map((s) => s.foxCount);
   const rabbitAmp = rVals.length > 0 ? Math.max(...rVals) - Math.min(...rVals) : 0;
-  const wolfAmp = wVals.length > 0 ? Math.max(...wVals) - Math.min(...wVals) : 0;
+  const foxAmp = fVals.length > 0 ? Math.max(...fVals) - Math.min(...fVals) : 0;
 
   return {
     seed,
     coexistenceTicks,
-    wolfExtinct: wExt !== null,
+    foxExtinct: fExt !== null,
     rabbitExtinct: rExt !== null,
-    finalWolves: liveCounts.wolves,
+    finalFoxes: liveCounts.foxes,
     finalRabbits: liveCounts.rabbits,
-    maxWolves,
+    maxFoxes,
     maxRabbits,
     oscillationPairs: countPredatorPreyCycles(world.metrics),
     rabbitAmp,
-    wolfAmp,
-    finalWolfDiv: last.wolf.diversityIndex,
+    foxAmp,
+    finalFoxDiv: last.fox.diversityIndex,
     finalRabbitDiv: last.rabbit.diversityIndex,
-    finalWolfSpeed: last.wolf.genes.speed.mean,
-    finalWolfVision: last.wolf.genes.visionRadius.mean,
-    finalWolfSize: last.wolf.genes.size.mean,
+    finalFoxSpeed: last.fox.genes.speed.mean,
+    finalFoxVision: last.fox.genes.visionRadius.mean,
+    finalFoxSize: last.fox.genes.size.mean,
     finalRabbitSpeed: last.rabbit.genes.speed.mean,
     finalRabbitVision: last.rabbit.genes.visionRadius.mean,
     finalRabbitSize: last.rabbit.genes.size.mean,
@@ -164,28 +159,28 @@ function median(nums: number[]): number {
 
 function summarize(name: string, results: RunResult[], maxTicks: number): void {
   const survived = results.filter((r) => r.coexistenceTicks >= maxTicks);
-  const wolfExt = results.filter((r) => r.wolfExtinct).length;
+  const foxExt = results.filter((r) => r.foxExtinct).length;
   const rabbitExt = results.filter((r) => r.rabbitExtinct).length;
   const medCoex = median(results.map((r) => r.coexistenceTicks));
   const medCycles = median(results.map((r) => r.oscillationPairs));
   const medRAmp = median(results.map((r) => r.rabbitAmp));
-  const medWAmp = median(results.map((r) => r.wolfAmp));
-  const medWDiv = median(survived.map((r) => r.finalWolfDiv));
+  const medFAmp = median(results.map((r) => r.foxAmp));
+  const medFDiv = median(survived.map((r) => r.finalFoxDiv));
   const medRDiv = median(survived.map((r) => r.finalRabbitDiv));
 
   console.log(`\n=== ${name} (${results.length} seeds, ${maxTicks} ticks) ===`);
   console.log(
-    `Coexistence: ${survived.length}/${results.length} (${((survived.length / results.length) * 100).toFixed(0)}%) | Wolf ext: ${wolfExt}, Rabbit ext: ${rabbitExt} | Median coex: ${medCoex}`,
+    `Coexistence: ${survived.length}/${results.length} (${((survived.length / results.length) * 100).toFixed(0)}%) | Fox ext: ${foxExt}, Rabbit ext: ${rabbitExt} | Median coex: ${medCoex}`,
   );
   console.log(
-    `Median cycles: ${medCycles} | Median amp (R/W): ${medRAmp.toFixed(0)} / ${medWAmp.toFixed(0)} | Final div (W/R): ${medWDiv.toFixed(3)} / ${medRDiv.toFixed(3)}`,
+    `Median cycles: ${medCycles} | Median amp (R/F): ${medRAmp.toFixed(0)} / ${medFAmp.toFixed(0)} | Final div (F/R): ${medFDiv.toFixed(3)} / ${medRDiv.toFixed(3)}`,
   );
 
   if (survived.length > 0) {
     const avg = (fn: (r: RunResult) => number) =>
       survived.reduce((s, r) => s + fn(r), 0) / survived.length;
     console.log(
-      `Surviving final wolf genes   -> speed=${avg((r) => r.finalWolfSpeed).toFixed(2)}, vision=${avg((r) => r.finalWolfVision).toFixed(1)}, size=${avg((r) => r.finalWolfSize).toFixed(2)}`,
+      `Surviving final fox genes    -> speed=${avg((r) => r.finalFoxSpeed).toFixed(2)}, vision=${avg((r) => r.finalFoxVision).toFixed(1)}, size=${avg((r) => r.finalFoxSize).toFixed(2)}`,
     );
     console.log(
       `Surviving final rabbit genes -> speed=${avg((r) => r.finalRabbitSpeed).toFixed(2)}, vision=${avg((r) => r.finalRabbitVision).toFixed(1)}, size=${avg((r) => r.finalRabbitSize).toFixed(2)}, flee=${avg((r) => r.finalRabbitFlee).toFixed(2)}`,
@@ -193,9 +188,9 @@ function summarize(name: string, results: RunResult[], maxTicks: number): void {
   }
 
   for (const r of results) {
-    const status = r.coexistenceTicks >= maxTicks ? 'OK  ' : r.wolfExtinct ? 'WEXT' : 'REXT';
+    const status = r.coexistenceTicks >= maxTicks ? 'OK  ' : r.foxExtinct ? 'FEXT' : 'REXT';
     console.log(
-      `  seed=${String(r.seed).padStart(4)} | ${status} @ ${String(r.coexistenceTicks).padStart(5)} | end(W/R)=${String(r.finalWolves).padStart(3)}/${String(r.finalRabbits).padStart(3)} | max(W/R)=${String(r.maxWolves).padStart(3)}/${String(r.maxRabbits).padStart(3)} | cycles=${r.oscillationPairs} | amp=${r.rabbitAmp}/${r.wolfAmp}`,
+      `  seed=${String(r.seed).padStart(4)} | ${status} @ ${String(r.coexistenceTicks).padStart(5)} | end(F/R)=${String(r.finalFoxes).padStart(3)}/${String(r.finalRabbits).padStart(3)} | max(F/R)=${String(r.maxFoxes).padStart(3)}/${String(r.maxRabbits).padStart(3)} | cycles=${r.oscillationPairs} | amp=${r.rabbitAmp}/${r.foxAmp}`,
     );
   }
 }
@@ -221,7 +216,7 @@ const a2Res = SEEDS.map((s) => {
   totalTicks += r.ticksExecuted;
   return r;
 });
-summarize('A2: One-sided (Wolves Evolving, Rabbits Frozen)', a2Res, MAX_TICKS);
+summarize('A2: One-sided (Foxes Evolving, Rabbits Frozen)', a2Res, MAX_TICKS);
 
 const b2Cfg = cloneConfig(DEFAULT_CONFIG);
 b2Cfg.selectionOperator = 'roulette';

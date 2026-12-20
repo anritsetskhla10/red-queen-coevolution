@@ -32,7 +32,7 @@ export const PRESETS: readonly PresetDefinition[] = [
     seed: 606,
     apply: () => {
       const cfg = cloneConfig(DEFAULT_CONFIG);
-      cfg.wolf.evolutionMode = 'evolving';
+      cfg.fox.evolutionMode = 'evolving';
       cfg.rabbit.evolutionMode = 'frozen';
       cfg.selectionOperator = 'tournament';
       return cfg;
@@ -45,7 +45,7 @@ export const PRESETS: readonly PresetDefinition[] = [
     apply: () => {
       const cfg = cloneConfig(DEFAULT_CONFIG);
       cfg.selectionOperator = 'roulette';
-      cfg.wolf.evolutionMode = 'evolving';
+      cfg.fox.evolutionMode = 'evolving';
       cfg.rabbit.evolutionMode = 'evolving';
       return cfg;
     },
@@ -61,12 +61,16 @@ interface SimState {
   running: boolean;
   speed: SpeedMultiplier;
 
-  // Rendering toggles
+  // Rendering & camera toggles
   showVisionCones: boolean;
   showFps: boolean;
   showTrail: boolean;
+  showEnergyBars: boolean;
   selectedAnimalId: number | null;
   followSelected: boolean;
+  cameraZoom: number;
+  cameraCenterX: number | null;
+  cameraCenterY: number | null;
 
   // UI view state
   activeTab: ActiveTab;
@@ -85,7 +89,7 @@ interface SimState {
   randomizeSeed: () => void;
   setSpeed: (speed: SpeedMultiplier) => void;
 
-  // Live GA & mode controls (apply immediately to running world)
+  // Live GA & mode controls
   setSelectionOperator: (op: SelectionOperator) => void;
   setMutationRate: (rate: number) => void;
   setMutationSigma: (sigma: number) => void;
@@ -93,14 +97,17 @@ interface SimState {
   setSpeciesMode: (species: Species, mode: EvolutionMode) => void;
 
   // Initial population controls (staged until Reset)
-  setInitialCounts: (counts: { rabbits?: number; wolves?: number; berries?: number }) => void;
+  setInitialCounts: (counts: { rabbits?: number; foxes?: number; berries?: number }) => void;
 
-  // Render & selection actions
+  // Render, camera & selection actions
   setShowVisionCones: (show: boolean) => void;
   setShowFps: (show: boolean) => void;
   setShowTrail: (show: boolean) => void;
+  setShowEnergyBars: (show: boolean) => void;
   selectAnimal: (id: number | null) => void;
   setFollowSelected: (follow: boolean) => void;
+  setCamera: (zoom: number, centerX?: number | null, centerY?: number | null) => void;
+  resetCamera: () => void;
 
   // UI actions
   setActiveTab: (tab: ActiveTab) => void;
@@ -124,8 +131,12 @@ export const useSimStore = create<SimState>((set, get) => ({
   showVisionCones: false,
   showFps: true,
   showTrail: true,
+  showEnergyBars: false,
   selectedAnimalId: null,
   followSelected: false,
+  cameraZoom: 1,
+  cameraCenterX: null,
+  cameraCenterY: null,
 
   activeTab: 'controls',
   selectedGene: 'speed',
@@ -160,7 +171,6 @@ export const useSimStore = create<SimState>((set, get) => ({
   setSeed: (seed) => set({ seed: Math.max(0, Math.floor(seed)) >>> 0 }),
 
   randomizeSeed: () => {
-    // Non-simulation UI convenience seed generator
     const nextSeed = Math.floor(Math.random() * 999_999) + 1;
     get().reset(nextSeed);
   },
@@ -215,8 +225,8 @@ export const useSimStore = create<SimState>((set, get) => ({
     if (counts.rabbits !== undefined) {
       nextConfig.initialRabbits = Math.max(0, Math.min(400, Math.round(counts.rabbits)));
     }
-    if (counts.wolves !== undefined) {
-      nextConfig.initialWolves = Math.max(0, Math.min(150, Math.round(counts.wolves)));
+    if (counts.foxes !== undefined) {
+      nextConfig.initialFoxes = Math.max(0, Math.min(150, Math.round(counts.foxes)));
     }
     if (counts.berries !== undefined) {
       nextConfig.initialBerries = Math.max(10, Math.min(400, Math.round(counts.berries)));
@@ -227,6 +237,7 @@ export const useSimStore = create<SimState>((set, get) => ({
   setShowVisionCones: (showVisionCones) => set({ showVisionCones }),
   setShowFps: (showFps) => set({ showFps }),
   setShowTrail: (showTrail) => set({ showTrail }),
+  setShowEnergyBars: (showEnergyBars) => set({ showEnergyBars }),
 
   selectAnimal: (id) =>
     set((s) => ({
@@ -237,6 +248,28 @@ export const useSimStore = create<SimState>((set, get) => ({
     })),
 
   setFollowSelected: (followSelected) => set({ followSelected }),
+
+  setCamera: (zoom, centerX, centerY) =>
+    set((s) => {
+      const clampedZoom = Math.max(1, Math.min(4.5, zoom));
+      if (clampedZoom <= 1.01) {
+        return { cameraZoom: 1, cameraCenterX: null, cameraCenterY: null };
+      }
+      return {
+        cameraZoom: clampedZoom,
+        cameraCenterX: centerX !== undefined ? centerX : s.cameraCenterX,
+        cameraCenterY: centerY !== undefined ? centerY : s.cameraCenterY,
+      };
+    }),
+
+  resetCamera: () =>
+    set({
+      cameraZoom: 1,
+      cameraCenterX: null,
+      cameraCenterY: null,
+      followSelected: false,
+    }),
+
   setActiveTab: (activeTab) => set({ activeTab }),
   setSelectedGene: (selectedGene) => set({ selectedGene }),
   setShowAboutModal: (showAboutModal) => set({ showAboutModal }),
