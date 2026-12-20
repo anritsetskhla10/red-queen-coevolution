@@ -33,6 +33,7 @@ body,
   background-color: var(--bg-base);
   color: var(--text-primary);
   font-family:
+    'Noto Sans Georgian',
     'Inter',
     -apple-system,
     BlinkMacSystemFont,
@@ -286,12 +287,12 @@ body,
   border-color: var(--accent-primary);
 }
 
-/* Right Sidebar (~35%) */
+/* Right Sidebar (~36%, comfortably sized for Mkhedruli labels) */
 .sidebar-pane {
-  flex: 0 0 440px;
-  width: 35%;
-  max-width: 520px;
-  min-width: 400px;
+  flex: 0 0 470px;
+  width: 37%;
+  max-width: 560px;
+  min-width: 440px;
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
@@ -312,11 +313,13 @@ body,
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
-  padding: 10px 6px;
-  font-size: 12px;
+  padding: 9px 4px;
+  font-size: 11px;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
   transition: color 0.12s, background-color 0.12s, border-color 0.12s;
+  word-break: break-word;
 }
 
 .tab-btn:hover {
@@ -440,9 +443,10 @@ body,
   border: none;
   color: var(--text-secondary);
   border-radius: 4px;
-  padding: 5px 6px;
+  padding: 5px 5px;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
 }
 

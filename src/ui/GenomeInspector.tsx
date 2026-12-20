@@ -1,11 +1,11 @@
-import { en } from '../i18n/en';
 import { GENE_NAMES, getSpeciesConfig } from '../sim/config';
 import { normalizeGene } from '../sim/genome';
 import { computeFitness } from '../sim/operators';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 
 export function GenomeInspector() {
   useSimStore((s) => s.uiVersion);
+  const t = useStrings();
   const world = useSimStore((s) => s.world);
   const selectedAnimalId = useSimStore((s) => s.selectedAnimalId);
   const followSelected = useSimStore((s) => s.followSelected);
@@ -15,8 +15,8 @@ export function GenomeInspector() {
   if (selectedAnimalId === null) {
     return (
       <section className="panel-card empty-state">
-        <strong>{en.inspectorEmptyTitle}</strong>
-        <p style={{ margin: '6px 0 0' }}>{en.inspectorEmptyHint}</p>
+        <strong>{t.inspectorEmptyTitle}</strong>
+        <p style={{ margin: '6px 0 0' }}>{t.inspectorEmptyHint}</p>
       </section>
     );
   }
@@ -26,11 +26,11 @@ export function GenomeInspector() {
     return (
       <section className="panel-card empty-state">
         <strong>
-          #{selectedAnimalId} — {en.extinctBadge}
+          #{selectedAnimalId} — {t.extinctBadge}
         </strong>
-        <p style={{ margin: '6px 0 12px' }}>{en.inspectorDeadNotice}</p>
+        <p style={{ margin: '6px 0 12px' }}>{t.inspectorDeadNotice}</p>
         <button type="button" className="btn small" onClick={() => selectAnimal(null)}>
-          {en.clearSelection}
+          {t.clearSelection}
         </button>
       </section>
     );
@@ -45,20 +45,20 @@ export function GenomeInspector() {
 
   const activityText =
     animal.behaviorState === 'flee'
-      ? en.stateFleeing
+      ? t.stateFleeing
       : animal.behaviorState === 'food'
         ? animal.species === 'fox'
-          ? en.stateHunting
-          : en.stateForaging
+          ? t.stateHunting
+          : t.stateForaging
         : animal.behaviorState === 'mate'
-          ? en.stateMating
-          : en.stateWandering;
+          ? t.stateMating
+          : t.stateWandering;
 
   const parentText =
     animal.parentIds[0] === null
-      ? en.founderParent
+      ? t.founderParent
       : animal.parentIds[1] === null
-        ? `#${animal.parentIds[0]} (${en.asexualParent})`
+        ? `#${animal.parentIds[0]} (${t.asexualParent})`
         : `#${animal.parentIds[0]} × #${animal.parentIds[1]}`;
 
   return (
@@ -67,7 +67,7 @@ export function GenomeInspector() {
         <div className="inspector-header">
           <span className={`species-badge ${animal.species}`}>
             <span className={`dot ${animal.species}`} />
-            {animal.species === 'fox' ? en.speciesFox : en.speciesRabbit} #{animal.id}
+            {animal.species === 'fox' ? t.speciesFox : t.speciesRabbit} #{animal.id}
           </span>
           <div className="btn-row">
             <button
@@ -75,17 +75,17 @@ export function GenomeInspector() {
               className={`btn small ${followSelected ? 'active' : ''}`}
               onClick={() => setFollowSelected(!followSelected)}
             >
-              {followSelected ? en.unfollowCamera : en.followCamera}
+              {followSelected ? t.unfollowCamera : t.followCamera}
             </button>
             <button type="button" className="btn small" onClick={() => selectAnimal(null)}>
-              {en.clearSelection}
+              {t.clearSelection}
             </button>
           </div>
         </div>
 
         <div className="slider-group">
           <div className="field-row">
-            <span className="field-label">{en.energyLabel}</span>
+            <span className="field-label">{t.energyLabel}</span>
             <span className="field-value">
               {animal.energy.toFixed(1)} / {animal.maxEnergy.toFixed(1)} ({energyPct.toFixed(0)}%)
             </span>
@@ -103,32 +103,32 @@ export function GenomeInspector() {
 
         <div className="meta-grid">
           <div className="meta-item">
-            <span className="field-label">{en.generationLabel}</span>
+            <span className="field-label">{t.generationLabel}</span>
             <span className="field-value">{animal.generation}</span>
           </div>
           <div className="meta-item">
-            <span className="field-label">{en.fitnessLabel}</span>
+            <span className="field-label">{t.fitnessLabel}</span>
             <span className="field-value">{fitness.toFixed(3)}</span>
           </div>
           <div className="meta-item">
-            <span className="field-label">{en.ageLabel}</span>
+            <span className="field-label">{t.ageLabel}</span>
             <span className="field-value">
               {animal.age} / {spCfg.maxAge}
             </span>
           </div>
           <div className="meta-item">
-            <span className="field-label">{en.offspringLabel}</span>
+            <span className="field-label">{t.offspringLabel}</span>
             <span className="field-value">{animal.offspringCount}</span>
           </div>
         </div>
 
         <div className="meta-grid">
           <div className="meta-item">
-            <span className="field-label">{en.behaviorLabel}</span>
+            <span className="field-label">{t.behaviorLabel}</span>
             <span className="field-value">{activityText}</span>
           </div>
           <div className="meta-item">
-            <span className="field-label">{en.parentsLabel}</span>
+            <span className="field-label">{t.parentsLabel}</span>
             <span className="field-value">{parentText}</span>
           </div>
         </div>
@@ -136,9 +136,9 @@ export function GenomeInspector() {
 
       <section className="panel-card">
         <div className="panel-card-title">
-          <span>{en.genomeBreakdownTitle}</span>
+          <span>{t.genomeBreakdownTitle}</span>
           <span style={{ fontWeight: 400, textTransform: 'none', fontSize: 10 }}>
-            {en.speciesMeanLegend}
+            {t.speciesMeanLegend}
           </span>
         </div>
 
@@ -154,8 +154,8 @@ export function GenomeInspector() {
             <div key={gene} className="gene-row" style={{ opacity: unused ? 0.55 : 1 }}>
               <div className="gene-row-top">
                 <span className="field-label">
-                  {en.genes[gene]}{' '}
-                  {unused && <span style={{ fontSize: 10 }}>{en.ignoredByFoxes}</span>}
+                  {t.genes[gene]}{' '}
+                  {unused && <span style={{ fontSize: 10 }}>{t.ignoredByFoxes}</span>}
                 </span>
                 <span className="field-value">
                   {gene === 'visionRadius' ? val.toFixed(1) : val.toFixed(2)}{' '}
@@ -172,7 +172,7 @@ export function GenomeInspector() {
                 <div
                   className="gene-mean-marker"
                   style={{ left: `${meanPct}%` }}
-                  title={`Species mean: ${mean.toFixed(2)}`}
+                  title={`${t.speciesMeanTooltip}: ${mean.toFixed(2)}`}
                 />
               </div>
             </div>

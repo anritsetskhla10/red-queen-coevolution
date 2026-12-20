@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { en } from '../i18n/en';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 
 export function AboutModal() {
+  const t = useStrings();
   const showAboutModal = useSimStore((s) => s.showAboutModal);
   const setShowAboutModal = useSimStore((s) => s.setShowAboutModal);
 
@@ -22,39 +22,39 @@ export function AboutModal() {
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={en.aboutTitle}
+      aria-label={t.aboutTitle}
       onClick={() => setShowAboutModal(false)}
     >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>{en.aboutTitle}</h2>
+          <h2>{t.aboutTitle}</h2>
           <button
             type="button"
             className="btn small"
             onClick={() => setShowAboutModal(false)}
           >
-            {en.aboutClose}
+            {t.aboutClose}
           </button>
         </div>
 
         <div className="modal-section">
-          <h3>{en.aboutStoryTitle}</h3>
-          <p>{en.aboutStoryBody}</p>
+          <h3>{t.aboutStoryTitle}</h3>
+          <p>{t.aboutStoryBody}</p>
         </div>
 
         <div className="modal-section">
-          <h3>{en.aboutGenesTitle}</h3>
+          <h3>{t.aboutGenesTitle}</h3>
           <ul>
-            {en.aboutGenesItems.map((item) => (
+            {t.aboutGenesItems.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
         </div>
 
         <div className="modal-section">
-          <h3>{en.aboutOperatorsTitle}</h3>
+          <h3>{t.aboutOperatorsTitle}</h3>
           <ul>
-            {en.aboutOperatorsItems.map((item) => (
+            {t.aboutOperatorsItems.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>

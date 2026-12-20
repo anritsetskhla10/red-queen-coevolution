@@ -138,7 +138,7 @@ export function BoxPlot({ title, series, minValue, maxValue, formatTick }: BoxPl
 
       // X label
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '11px Inter, sans-serif';
+      ctx.font = '10px "Noto Sans Georgian", Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(item.label, cx, cssH - 8);
     }

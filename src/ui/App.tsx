@@ -1,5 +1,4 @@
-import { en } from '../i18n/en';
-import { ActiveTab, useSimStore } from '../store/simStore';
+import { ActiveTab, useSimStore, useStrings } from '../store/simStore';
 import { AboutModal } from './AboutModal';
 import { ControlPanel } from './ControlPanel';
 import { ExperimentPanel } from './ExperimentPanel';
@@ -9,20 +8,21 @@ import { GenomeInspector } from './GenomeInspector';
 import { PopulationChart } from './PopulationChart';
 import { WorldCanvas } from './WorldCanvas';
 
-const TABS: readonly { id: ActiveTab; label: string }[] = [
-  { id: 'controls', label: en.tabControls },
-  { id: 'charts', label: en.tabCharts },
-  { id: 'inspector', label: en.tabInspector },
-  { id: 'gaView', label: 'GA View' },
-  { id: 'experiments', label: en.tabExperiments },
-];
-
 export function App() {
   useSimStore((s) => s.uiVersion);
+  const t = useStrings();
   const world = useSimStore((s) => s.world);
   const activeTab = useSimStore((s) => s.activeTab);
   const setActiveTab = useSimStore((s) => s.setActiveTab);
   const setShowAboutModal = useSimStore((s) => s.setShowAboutModal);
+
+  const tabs: readonly { id: ActiveTab; label: string }[] = [
+    { id: 'controls', label: t.tabControls },
+    { id: 'charts', label: t.tabCharts },
+    { id: 'inspector', label: t.tabInspector },
+    { id: 'gaView', label: t.tabGaView },
+    { id: 'experiments', label: t.tabExperiments },
+  ];
 
   const latest = world.getLatestMetrics();
   const { foxes, rabbits } = world.getSpeciesCounts();
@@ -32,32 +32,32 @@ export function App() {
       <main className="canvas-pane">
         <header className="hud-bar">
           <div className="hud-brand">
-            <h1>{en.appTitle}</h1>
+            <h1>{t.appTitle}</h1>
           </div>
           <div className="hud-metrics">
             <span className="hud-stat">
-              {en.tickLabel} <strong>{world.tick.toLocaleString()}</strong>
+              {t.tickLabel} <strong>{world.tick.toLocaleString()}</strong>
             </span>
             <span className="hud-stat">
               <span className="dot fox" />
-              {en.foxesLabel} <strong>{foxes}</strong>
+              {t.foxesLabel} <strong>{foxes}</strong>
               {world.extinction.foxExtinctionTick !== null && (
-                <span className="extinct-pill">{en.extinctBadge}</span>
+                <span className="extinct-pill">{t.extinctBadge}</span>
               )}
             </span>
             <span className="hud-stat">
               <span className="dot rabbit" />
-              {en.rabbitsLabel} <strong>{rabbits}</strong>
+              {t.rabbitsLabel} <strong>{rabbits}</strong>
               {world.extinction.rabbitExtinctionTick !== null && (
-                <span className="extinct-pill">{en.extinctBadge}</span>
+                <span className="extinct-pill">{t.extinctBadge}</span>
               )}
             </span>
             <span className="hud-stat">
               <span className="dot berry" />
-              {en.berriesLabel} <strong>{latest.availableBerries}</strong>
+              {t.berriesLabel} <strong>{latest.availableBerries}</strong>
             </span>
             <span className="hud-stat">
-              {en.meanGenLabel}{' '}
+              {t.meanGenLabel}{' '}
               <strong>
                 {latest.fox.meanGeneration.toFixed(1)}/{latest.rabbit.meanGeneration.toFixed(1)}
               </strong>
@@ -67,7 +67,7 @@ export function App() {
               className="btn small"
               onClick={() => setShowAboutModal(true)}
             >
-              ? {en.aboutButton}
+              ? {t.aboutButton}
             </button>
           </div>
         </header>
@@ -78,8 +78,8 @@ export function App() {
       </main>
 
       <aside className="sidebar-pane">
-        <nav className="tab-bar" aria-label="Inspector and simulation tabs">
-          {TABS.map((tab) => (
+        <nav className="tab-bar" aria-label={t.tabsAriaLabel}>
+          {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"

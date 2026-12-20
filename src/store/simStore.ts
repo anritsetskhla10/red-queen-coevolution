@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { Locale, getStrings, loadSavedLocale, saveLocale } from '../i18n';
 import {
   DEFAULT_CONFIG,
   EvolutionMode,
@@ -74,6 +75,7 @@ interface SimState {
   cameraCenterY: number | null;
 
   // UI view state
+  locale: Locale;
   activeTab: ActiveTab;
   selectedGene: GeneName;
   showAboutModal: boolean;
@@ -113,6 +115,7 @@ interface SimState {
   resetCamera: () => void;
 
   // UI actions
+  setLocale: (locale: Locale) => void;
   setActiveTab: (tab: ActiveTab) => void;
   setSelectedGene: (gene: GeneName) => void;
   setShowAboutModal: (show: boolean) => void;
@@ -143,6 +146,7 @@ export const useSimStore = create<SimState>((set, get) => ({
   cameraCenterX: null,
   cameraCenterY: null,
 
+  locale: loadSavedLocale(),
   activeTab: 'controls',
   selectedGene: 'speed',
   showAboutModal: false,
@@ -286,6 +290,11 @@ export const useSimStore = create<SimState>((set, get) => ({
       followSelected: false,
     }),
 
+  setLocale: (locale) => {
+    saveLocale(locale);
+    set({ locale });
+  },
+
   setActiveTab: (activeTab) => {
     const { world } = get();
     world.eventLogEnabled = activeTab === 'gaView';
@@ -309,3 +318,8 @@ export const useSimStore = create<SimState>((set, get) => ({
 
   bumpUiVersion: () => set((s) => ({ uiVersion: s.uiVersion + 1 })),
 }));
+
+export function useStrings() {
+  const locale = useSimStore((s) => s.locale);
+  return getStrings(locale);
+}

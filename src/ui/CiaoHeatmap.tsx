@@ -8,6 +8,10 @@ interface CiaoHeatmapProps {
   scoreUnitLabel: string;
   foxTrendLabel: string;
   rabbitTrendLabel: string;
+  per1kTicksLabel: string;
+  foxName: string;
+  rabbitName: string;
+  vsLabel: string;
   result: CiaoMatrixResult;
 }
 
@@ -37,6 +41,10 @@ export function CiaoHeatmap({
   scoreUnitLabel,
   foxTrendLabel,
   rabbitTrendLabel,
+  per1kTicksLabel,
+  foxName,
+  rabbitName,
+  vsLabel,
   result,
 }: CiaoHeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -80,7 +88,6 @@ export function CiaoHeatmap({
     const cellH = gridH / rows;
     const span = Math.max(0.05, result.maxScore - result.minScore);
 
-    // Draw cells (row 0 = earliest fox archive at bottom, newest at top)
     for (let k = 0; k < rows; k++) {
       const y = padT + (rows - 1 - k) * cellH;
       for (let j = 0; j < cols; j++) {
@@ -98,9 +105,8 @@ export function CiaoHeatmap({
       }
     }
 
-    // Axes & tick labels
     ctx.fillStyle = '#9fb2c7';
-    ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.font = '9px "Noto Sans Georgian", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
     const colStep = Math.max(1, Math.ceil(cols / 5));
     ctx.textAlign = 'center';
@@ -117,7 +123,6 @@ export function CiaoHeatmap({
       ctx.fillText(`${Math.round(result.foxTicks[k] / 1000)}k`, padL - 5, cy);
     }
 
-    // Rotated Y-axis label
     ctx.save();
     ctx.translate(11, padT + gridH * 0.5);
     ctx.rotate(-Math.PI / 2);
@@ -125,7 +130,6 @@ export function CiaoHeatmap({
     ctx.fillText(foxAxisLabel, 0, 0);
     ctx.restore();
 
-    // Color scale bar on right
     const barX = padL + gridW + 12;
     const barW = 10;
     for (let py = 0; py < gridH; py++) {
@@ -184,13 +188,22 @@ export function CiaoHeatmap({
       />
       <div className="stat-test-row">
         <div>
-          {foxTrendLabel}: <strong>{result.foxProgressSlope >= 0 ? '+' : ''}{result.foxProgressSlope.toFixed(3)}</strong> / 1k ticks
-          {' · '}
-          {rabbitTrendLabel}: <strong>{result.rabbitDefenseSlope >= 0 ? '+' : ''}{result.rabbitDefenseSlope.toFixed(3)}</strong> / 1k ticks
+          {foxTrendLabel}:{' '}
+          <strong>
+            {result.foxProgressSlope >= 0 ? '+' : ''}
+            {result.foxProgressSlope.toFixed(3)}
+          </strong>{' '}
+          {per1kTicksLabel} · {rabbitTrendLabel}:{' '}
+          <strong>
+            {result.rabbitDefenseSlope >= 0 ? '+' : ''}
+            {result.rabbitDefenseSlope.toFixed(3)}
+          </strong>{' '}
+          {per1kTicksLabel}
         </div>
         {hovered && (
           <div>
-            Fox @{result.foxTicks[hovered.k]} vs Rabbit @{result.rabbitTicks[hovered.j]}:{' '}
+            {foxName} @{result.foxTicks[hovered.k]} {vsLabel} {rabbitName} @
+            {result.rabbitTicks[hovered.j]}:{' '}
             <strong>{result.scores[hovered.k][hovered.j].toFixed(2)}</strong>
           </div>
         )}

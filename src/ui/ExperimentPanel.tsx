@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
-import { en } from '../i18n/en';
 import { CiaoMatrixResult, computeCiaoMatrix } from '../sim/ciao';
 import {
   ConditionAggregate,
@@ -10,7 +9,7 @@ import {
   ExperimentResults,
   experimentResultsToCsv,
 } from '../sim/experiment';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 import type { WorkerInMessage, WorkerOutMessage } from '../worker/experiment.worker';
 import ExperimentWorker from '../worker/experiment.worker?worker';
 import { BoxPlot } from './BoxPlot';
@@ -34,9 +33,11 @@ function formatPValue(p: number): string {
 function SelectionGradientChart({
   conditions,
   title,
+  rouletteLabel,
 }: {
   conditions: readonly ConditionAggregate[];
   title: string;
+  rouletteLabel: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -79,10 +80,9 @@ function SelectionGradientChart({
     const kMax = 5.4;
     const toX = (k: number) => padL + ((k - kMin) / (kMax - kMin)) * plotW;
 
-    // Gridlines
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
     ctx.fillStyle = '#8ea1b5';
-    ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.font = '10px "Noto Sans Georgian", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.textAlign = 'right';
     for (let pct = 0; pct <= 100; pct += 25) {
       const y = toY(pct);
@@ -93,7 +93,6 @@ function SelectionGradientChart({
       ctx.fillText(`${pct}%`, padL - 6, y + 3);
     }
 
-    // Roulette dashed reference line
     if (rouletteCond) {
       const ry = toY(rouletteCond.extinctionRatePct);
       ctx.save();
@@ -109,13 +108,12 @@ function SelectionGradientChart({
       ctx.fillStyle = '#fdba74';
       ctx.textAlign = 'right';
       ctx.fillText(
-        `Roulette (${rouletteCond.extinctionRatePct.toFixed(0)}%)`,
+        `${rouletteLabel} (${rouletteCond.extinctionRatePct.toFixed(0)}%)`,
         padL + plotW - 4,
         Math.max(padT + 10, ry - 5),
       );
     }
 
-    // Tournament line across k = 2, 3, 5
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -128,7 +126,6 @@ function SelectionGradientChart({
     }
     ctx.stroke();
 
-    // Points + labels
     ctx.textAlign = 'center';
     for (const pt of tournPoints) {
       const k = pt.tournamentK ?? 3;
@@ -149,7 +146,7 @@ function SelectionGradientChart({
     }
 
     ctx.restore();
-  }, [conditions]);
+  }, [conditions, rouletteLabel]);
 
   return (
     <section className="panel-card">
@@ -160,6 +157,8 @@ function SelectionGradientChart({
 }
 
 function MedianCurvesChart({ results }: { results: ExperimentResults }) {
+  const t = useStrings();
+  const locale = useSimStore((s) => s.locale);
   const hostRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -167,19 +166,20 @@ function MedianCurvesChart({ results }: { results: ExperimentResults }) {
     if (!host) return;
 
     const width = Math.max(260, host.clientWidth || 380);
-    const series: uPlot.Series[] = [{ label: en.tickLabel }];
+    const series: uPlot.Series[] = [{ label: t.tickLabel }];
     const data: (number[] | Float64Array)[] = [results.curveTicks];
 
     for (const cond of results.conditions) {
+      const shortName = t.conditionsShort[cond.id] ?? cond.shortLabel;
       series.push({
-        label: `${cond.shortLabel} R`,
+        label: `${shortName} (${t.speciesRabbit})`,
         stroke: cond.color,
         width: 2,
       });
       data.push(cond.medianRabbitCurve);
 
       series.push({
-        label: `${cond.shortLabel} F`,
+        label: `${shortName} (${t.speciesFox})`,
         stroke: cond.color,
         width: 1.5,
         dash: [5, 3],
@@ -226,20 +226,19 @@ function MedianCurvesChart({ results }: { results: ExperimentResults }) {
       ro.disconnect();
       plot.destroy();
     };
-  }, [results]);
+  }, [results, locale, t.tickLabel, t.conditionsShort, t.speciesRabbit, t.speciesFox]);
 
   return (
     <section className="panel-card">
-      <h2 className="panel-card-title">{en.medianCurvesTitle}</h2>
-      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-        Solid = Median Rabbits, Dashed = Median Foxes
-      </div>
+      <h2 className="panel-card-title">{t.medianCurvesTitle}</h2>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{t.medianCurvesLegend}</div>
       <div ref={hostRef} className="chart-container" />
     </section>
   );
 }
 
 export function ExperimentPanel() {
+  const t = useStrings();
   const config = useSimStore((s) => s.config);
   const world = useSimStore((s) => s.world);
 
@@ -251,7 +250,8 @@ export function ExperimentPanel() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<ExperimentProgress | null>(null);
   const [results, setResults] = useState<ExperimentResults | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusKind, setStatusKind] = useState<'none' | 'running' | 'cancelled' | 'error'>('none');
+  const [errorDetail, setErrorDetail] = useState<string>('');
   const [ciaoResult, setCiaoResult] = useState<CiaoMatrixResult | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
@@ -270,7 +270,7 @@ export function ExperimentPanel() {
     workerRef.current = worker;
     setRunning(true);
     setProgress(null);
-    setStatusMessage(en.experimentRunning);
+    setStatusKind('running');
 
     worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
       const msg = event.data;
@@ -279,17 +279,18 @@ export function ExperimentPanel() {
       } else if (msg.type === 'complete') {
         setResults(msg.results);
         setRunning(false);
-        setStatusMessage(null);
+        setStatusKind('none');
         worker.terminate();
         workerRef.current = null;
       } else if (msg.type === 'cancelled') {
         setRunning(false);
-        setStatusMessage(en.experimentCancelled);
+        setStatusKind('cancelled');
         worker.terminate();
         workerRef.current = null;
       } else if (msg.type === 'error') {
         setRunning(false);
-        setStatusMessage(`Error: ${msg.message}`);
+        setStatusKind('error');
+        setErrorDetail(msg.message);
         worker.terminate();
         workerRef.current = null;
       }
@@ -314,7 +315,7 @@ export function ExperimentPanel() {
       workerRef.current = null;
     }
     setRunning(false);
-    setStatusMessage(en.experimentCancelled);
+    setStatusKind('cancelled');
   };
 
   const handleRunCiao = () => {
@@ -346,12 +347,14 @@ export function ExperimentPanel() {
       ? Math.round((progress.completedRuns / progress.totalRuns) * 100)
       : 0;
 
+  const condLabel = (id: string, fallback: string) => t.conditionsShort[id] ?? fallback;
+
   return (
     <>
       <section className="panel-card">
-        <h2 className="panel-card-title">{en.experimentsTitle}</h2>
+        <h2 className="panel-card-title">{t.experimentsTitle}</h2>
         <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-          {en.experimentsSubtitle}
+          {t.experimentsSubtitle}
         </div>
 
         <div className="segmented">
@@ -361,7 +364,7 @@ export function ExperimentPanel() {
             onClick={() => setExperimentId('experimentA')}
             disabled={running}
           >
-            Exp A
+            {t.expTabA}
           </button>
           <button
             type="button"
@@ -369,7 +372,7 @@ export function ExperimentPanel() {
             onClick={() => setExperimentId('experimentB')}
             disabled={running}
           >
-            Exp B
+            {t.expTabB}
           </button>
           <button
             type="button"
@@ -377,21 +380,21 @@ export function ExperimentPanel() {
             onClick={() => setExperimentId('experimentC')}
             disabled={running}
           >
-            Exp C
+            {t.expTabC}
           </button>
         </div>
 
         <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
           {experimentId === 'experimentA'
-            ? en.experimentADesc
+            ? t.experimentADesc
             : experimentId === 'experimentB'
-              ? en.experimentBDesc
-              : 'Compares Steady-State vs Classic Generational GA (elitism = 2, 1500-tick epochs).'}
+              ? t.experimentBDesc
+              : t.experimentCDesc}
         </p>
 
         <div className="counts-grid">
           <div className="count-field">
-            <label htmlFor="exp-seeds">{en.seedsCountLabel}</label>
+            <label htmlFor="exp-seeds">{t.seedsCountLabel}</label>
             <input
               id="exp-seeds"
               type="number"
@@ -403,7 +406,7 @@ export function ExperimentPanel() {
             />
           </div>
           <div className="count-field">
-            <label htmlFor="exp-base-seed">{en.baseSeedLabel}</label>
+            <label htmlFor="exp-base-seed">{t.baseSeedLabel}</label>
             <input
               id="exp-base-seed"
               type="number"
@@ -415,7 +418,7 @@ export function ExperimentPanel() {
             />
           </div>
           <div className="count-field">
-            <label htmlFor="exp-ticks">{en.tickLimitLabel}</label>
+            <label htmlFor="exp-ticks">{t.tickLimitLabel}</label>
             <input
               id="exp-ticks"
               type="number"
@@ -436,26 +439,30 @@ export function ExperimentPanel() {
             onClick={handleRun}
             disabled={running}
           >
-            {en.runExperiment}
+            {t.runExperiment}
           </button>
           {running && (
             <button type="button" className="btn danger" onClick={handleCancel}>
-              {en.cancelExperiment}
+              {t.cancelExperiment}
             </button>
           )}
         </div>
 
-        {(running || statusMessage) && (
+        {(running || statusKind !== 'none') && (
           <div className="slider-group">
             <div className="field-row">
               <span className="field-label">
                 {progress
-                  ? `${progress.currentCondition} · seed ${progress.currentSeed} (${progress.completedRuns}/${progress.totalRuns})`
-                  : statusMessage}
+                  ? `${progress.currentCondition} · ${t.seedShort} ${progress.currentSeed} (${progress.completedRuns}/${progress.totalRuns})`
+                  : statusKind === 'running'
+                    ? t.experimentRunning
+                    : statusKind === 'cancelled'
+                      ? t.experimentCancelled
+                      : `${t.errorPrefix}: ${errorDetail}`}
               </span>
               {progress && (
                 <span className="field-value">
-                  {Math.round(progress.ticksPerSec).toLocaleString()} {en.ticksPerSecUnit}
+                  {Math.round(progress.ticksPerSec).toLocaleString()} {t.ticksPerSecUnit}
                 </span>
               )}
             </div>
@@ -468,33 +475,33 @@ export function ExperimentPanel() {
         )}
       </section>
 
-      {/* Live CIAO Heatmap from current run archives */}
       <section className="panel-card">
         <div className="field-row">
-          <h2 className="panel-card-title">CIAO Cross-Generation Arena</h2>
+          <h2 className="panel-card-title">{t.ciaoSectionTitle}</h2>
           <button
             type="button"
             className="btn small"
             disabled={world.foxArchives.length < 2 || world.rabbitArchives.length < 2}
             onClick={handleRunCiao}
           >
-            Run CIAO ({world.foxArchives.length}×{world.rabbitArchives.length})
+            {t.ciaoRunButton} ({world.foxArchives.length}×{world.rabbitArchives.length})
           </button>
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-          Archives top 20 genomes every 1,000 ticks during live runs. Requires ≥ 2 archives per
-          species.
-        </div>
+        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{t.ciaoHint}</div>
       </section>
 
       {ciaoResult && (
         <CiaoHeatmap
-          title="CIAO Matrix (Fox vs Ancestral Rabbits)"
-          foxAxisLabel="Fox Archive Tick"
-          rabbitAxisLabel="Rabbit Archive Tick"
-          scoreUnitLabel="Rabbits caught / fox"
-          foxTrendLabel="Fox progress"
-          rabbitTrendLabel="Rabbit defense"
+          title={t.ciaoHeatmapTitle}
+          foxAxisLabel={t.ciaoFoxAxis}
+          rabbitAxisLabel={t.ciaoRabbitAxis}
+          scoreUnitLabel={t.ciaoScoreUnit}
+          foxTrendLabel={t.ciaoFoxTrend}
+          rabbitTrendLabel={t.ciaoRabbitTrend}
+          per1kTicksLabel={t.ciaoPer1kTicks}
+          foxName={t.speciesFox}
+          rabbitName={t.speciesRabbit}
+          vsLabel={t.ciaoHoverVs}
           result={ciaoResult}
         />
       )}
@@ -503,12 +510,12 @@ export function ExperimentPanel() {
         <>
           <section className="panel-card">
             <div className="panel-card-title">
-              <span>{en.resultsSummaryTitle}</span>
+              <span>{t.resultsSummaryTitle}</span>
               <span style={{ fontFamily: 'var(--mono)', fontWeight: 400 }}>
                 {Math.round(
                   results.totalTicksExecuted / Math.max(0.001, results.elapsedMs / 1000),
                 ).toLocaleString()}{' '}
-                {en.ticksPerSecUnit}
+                {t.ticksPerSecUnit}
               </span>
             </div>
 
@@ -516,12 +523,12 @@ export function ExperimentPanel() {
               <table className="results-table">
                 <thead>
                   <tr>
-                    <th>{en.colCondition}</th>
-                    <th>Ext %</th>
-                    <th>Coex Med (IQR)</th>
-                    <th>CV (F/R)</th>
-                    <th>Min (F/R)</th>
-                    <th>Div (F/R)</th>
+                    <th>{t.colCondition}</th>
+                    <th>{t.colExtinctionPct}</th>
+                    <th>{t.colCoexMedianIqr}</th>
+                    <th>{t.colCvFR}</th>
+                    <th>{t.colMinPopFR}</th>
+                    <th>{t.colDivFR}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -532,7 +539,7 @@ export function ExperimentPanel() {
                           className="dot"
                           style={{ background: c.color, marginRight: 5, verticalAlign: 'middle' }}
                         />
-                        {c.shortLabel}
+                        {condLabel(c.id, c.shortLabel)}
                       </td>
                       <td>
                         {c.extinctionRatePct.toFixed(0)}% ({c.extinctionCount}/{c.runCount})
@@ -550,11 +557,11 @@ export function ExperimentPanel() {
                       <td>
                         {c.finalFoxDiversityMedian !== null
                           ? c.finalFoxDiversityMedian.toFixed(3)
-                          : 'n/a'}
-                        /
+                          : t.frozenNaShort}
+                        {' / '}
                         {c.finalRabbitDiversityMedian !== null
                           ? c.finalRabbitDiversityMedian.toFixed(3)
-                          : 'n/a'}
+                          : t.frozenNaShort}
                       </td>
                     </tr>
                   ))}
@@ -564,45 +571,46 @@ export function ExperimentPanel() {
 
             <div className="btn-row">
               <button type="button" className="btn small full" onClick={handleExportJson}>
-                {en.exportResultsJson}
+                {t.exportResultsJson}
               </button>
               <button type="button" className="btn small full" onClick={handleExportCsv}>
-                {en.exportResultsCsv}
+                {t.exportResultsCsv}
               </button>
             </div>
           </section>
 
           {results.experimentId === 'experimentB' && (
             <SelectionGradientChart
-              title="Selection Pressure Gradient (Extinction % vs Tournament k)"
+              title={t.selectionGradientTitle}
+              rouletteLabel={t.rouletteRefLabel}
               conditions={results.conditions}
             />
           )}
 
-          {/* Statistical Tests (Mann-Whitney U + Fisher's Exact + Holm-Bonferroni) */}
           <section className="panel-card">
-            <h2 className="panel-card-title">{en.mannWhitneyTitle} (Holm-adjusted)</h2>
+            <h2 className="panel-card-title">{t.statsTestsTitle}</h2>
             {results.comparisons.map((cmp) => (
               <div key={cmp.label} className="stat-test-row">
                 <strong style={{ fontFamily: 'inherit', color: 'var(--text-primary)' }}>
-                  {cmp.label}
+                  {condLabel(cmp.conditionA, cmp.conditionA)} {t.ciaoHoverVs}{' '}
+                  {condLabel(cmp.conditionB, cmp.conditionB)}
                 </strong>
                 <div>
-                  Extinction (Fisher): p={formatPValue(cmp.extinctionFisher.pValue)}, p_adj=
+                  {t.statExtinctionFisher}: p={formatPValue(cmp.extinctionFisher.pValue)}, p_adj=
                   <span className={cmp.extinctionFisher.pAdjusted < 0.05 ? 'sig-badge' : ''}>
                     {formatPValue(cmp.extinctionFisher.pAdjusted)}
                   </span>
                 </div>
                 <div>
-                  Coexistence: U={cmp.coexistenceTest.u.toFixed(0)}, p=
+                  {t.statCoexistence}: U={cmp.coexistenceTest.u.toFixed(0)}, p=
                   {formatPValue(cmp.coexistenceTest.pValue)}, p_adj=
                   <span className={cmp.coexistenceTest.pAdjusted < 0.05 ? 'sig-badge' : ''}>
                     {formatPValue(cmp.coexistenceTest.pAdjusted)}
                   </span>
                 </div>
                 <div>
-                  CV (F/R) p_adj: {formatPValue(cmp.foxCVTest.pAdjusted)} /{' '}
-                  {formatPValue(cmp.rabbitCVTest.pAdjusted)} · MinPop (F/R) p_adj:{' '}
+                  {t.statCvLabel}: {formatPValue(cmp.foxCVTest.pAdjusted)} /{' '}
+                  {formatPValue(cmp.rabbitCVTest.pAdjusted)} · {t.statMinPopLabel}:{' '}
                   {formatPValue(cmp.minFoxTest.pAdjusted)} /{' '}
                   {formatPValue(cmp.minRabbitTest.pAdjusted)}
                 </div>
@@ -611,11 +619,11 @@ export function ExperimentPanel() {
           </section>
 
           <BoxPlot
-            title={en.boxPlotCoexTitle}
+            title={t.boxPlotCoexTitle}
             minValue={0}
             maxValue={results.tickLimit}
             series={results.conditions.map((c) => ({
-              label: c.shortLabel,
+              label: condLabel(c.id, c.shortLabel),
               color: c.color,
               quartiles: c.coexistence,
               values: c.coexistenceValues,
@@ -624,12 +632,12 @@ export function ExperimentPanel() {
           />
 
           <BoxPlot
-            title={en.boxPlotDivTitle}
+            title={t.boxPlotDivTitle}
             minValue={0}
             series={results.conditions
               .filter((c) => c.finalDiversity !== null)
               .map((c) => ({
-                label: c.shortLabel,
+                label: condLabel(c.id, c.shortLabel),
                 color: c.color,
                 quartiles: c.finalDiversity!,
                 values: c.finalDiversityValues,

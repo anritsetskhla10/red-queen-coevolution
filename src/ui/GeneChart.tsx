@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
-import { en } from '../i18n/en';
 import { GENE_NAMES, GeneName } from '../sim/config';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 
 export function GeneChart() {
+  const t = useStrings();
+  const locale = useSimStore((s) => s.locale);
   const uiVersion = useSimStore((s) => s.uiVersion);
   const world = useSimStore((s) => s.world);
   const selectedGene = useSimStore((s) => s.selectedGene);
@@ -50,13 +51,13 @@ export function GeneChart() {
         { series: [5, 6], fill: 'rgba(249, 115, 22, 0.16)' },
       ],
       series: [
-        { label: en.tickLabel },
-        { label: `${en.speciesRabbit} μ`, stroke: '#38bdf8', width: 2 },
-        { label: 'R +σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
-        { label: 'R -σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
-        { label: `${en.speciesFox} μ`, stroke: '#f97316', width: 2 },
-        { label: 'F +σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
-        { label: 'F -σ', stroke: 'transparent', width: 0, show: true, points: { show: false } },
+        { label: t.tickLabel },
+        { label: t.seriesRabbitMean, stroke: '#38bdf8', width: 2 },
+        { label: t.seriesRabbitHi, stroke: 'transparent', width: 0, show: true, points: { show: false } },
+        { label: t.seriesRabbitLo, stroke: 'transparent', width: 0, show: true, points: { show: false } },
+        { label: t.seriesFoxMean, stroke: '#f97316', width: 2 },
+        { label: t.seriesFoxHi, stroke: 'transparent', width: 0, show: true, points: { show: false } },
+        { label: t.seriesFoxLo, stroke: 'transparent', width: 0, show: true, points: { show: false } },
       ],
       cursor: { drag: { x: false, y: false } },
     };
@@ -78,7 +79,18 @@ export function GeneChart() {
       plot.destroy();
       plotRef.current = null;
     };
-  }, [selectedGene, world.config]);
+  }, [
+    selectedGene,
+    world.config,
+    locale,
+    t.tickLabel,
+    t.seriesRabbitMean,
+    t.seriesRabbitHi,
+    t.seriesRabbitLo,
+    t.seriesFoxMean,
+    t.seriesFoxHi,
+    t.seriesFoxLo,
+  ]);
 
   useEffect(() => {
     const plot = plotRef.current;
@@ -130,15 +142,15 @@ export function GeneChart() {
   return (
     <section className="panel-card">
       <div className="field-row">
-        <h2 className="panel-card-title">{en.geneChartTitle}</h2>
+        <h2 className="panel-card-title">{t.geneChartTitle}</h2>
         <select
-          aria-label={en.selectGeneLabel}
+          aria-label={t.selectGeneLabel}
           value={selectedGene}
           onChange={(e) => setSelectedGene(e.target.value as GeneName)}
         >
           {GENE_NAMES.map((gene) => (
             <option key={gene} value={gene}>
-              {en.genes[gene]}
+              {t.genes[gene]}
             </option>
           ))}
         </select>

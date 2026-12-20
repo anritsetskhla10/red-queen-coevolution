@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { en } from '../i18n/en';
 import { WorldRenderer } from '../render/renderer';
 import { wrapCoord } from '../sim/spatialHash';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 
 const MAX_TICKS_PER_FRAME = 12;
 const UI_SYNC_INTERVAL_MS = 100;
@@ -14,6 +13,7 @@ interface HoverInfo {
 }
 
 export function WorldCanvas() {
+  const t = useStrings();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WorldRenderer | null>(null);
   const hoveredIdRef = useRef<number | null>(null);
@@ -131,7 +131,6 @@ export function WorldCanvas() {
       return;
     }
 
-    // Zoom smoothly toward cursor position in world space
     const anchor = renderer.canvasToWorld(cx, cy, world.config.worldWidth, world.config.worldHeight);
     const curX = state.cameraCenterX ?? world.config.worldWidth * 0.5;
     const curY = state.cameraCenterY ?? world.config.worldHeight * 0.5;
@@ -215,10 +214,10 @@ export function WorldCanvas() {
   const hoveredAnimal = hoverInfo ? world.getAnimalById(hoverInfo.id) : undefined;
 
   const getStateLabel = (species: 'fox' | 'rabbit', state: string): string => {
-    if (state === 'flee') return en.stateFleeing;
-    if (state === 'food') return species === 'fox' ? en.stateHunting : en.stateForaging;
-    if (state === 'mate') return en.stateMating;
-    return en.stateWandering;
+    if (state === 'flee') return t.stateFleeing;
+    if (state === 'food') return species === 'fox' ? t.stateHunting : t.stateForaging;
+    if (state === 'mate') return t.stateMating;
+    return t.stateWandering;
   };
 
   return (
@@ -231,10 +230,9 @@ export function WorldCanvas() {
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseLeave}
-        aria-label="Predator-prey co-evolution ecosystem canvas"
+        aria-label={t.canvasAriaLabel}
       />
 
-      {/* Interactive hover tooltip */}
       {hoverInfo && hoveredAnimal && (
         <div
           className="canvas-tooltip"
@@ -245,41 +243,42 @@ export function WorldCanvas() {
         >
           <div className="canvas-tooltip-title">
             <span className={`dot ${hoveredAnimal.species}`} />
-            {hoveredAnimal.species === 'fox' ? en.speciesFox : en.speciesRabbit} #{hoveredAnimal.id}
-            <span className="canvas-tooltip-gen">Gen {hoveredAnimal.generation}</span>
+            {hoveredAnimal.species === 'fox' ? t.speciesFox : t.speciesRabbit} #{hoveredAnimal.id}
+            <span className="canvas-tooltip-gen">
+              {t.meanGenLabel} {hoveredAnimal.generation}
+            </span>
           </div>
           <div className="canvas-tooltip-sub">
             <span>{getStateLabel(hoveredAnimal.species, hoveredAnimal.behaviorState)}</span>
             <span>
-              {Math.round((hoveredAnimal.energy / Math.max(1, hoveredAnimal.maxEnergy)) * 100)}% E
+              {Math.round((hoveredAnimal.energy / Math.max(1, hoveredAnimal.maxEnergy)) * 100)}%{' '}
+              {t.energyShort}
             </span>
           </div>
         </div>
       )}
 
-      {/* Visual clarity legend (bottom-left) */}
-      <div className="canvas-legend" aria-label="Ecosystem legend">
+      <div className="canvas-legend" aria-label={t.legendAriaLabel}>
         <span className="legend-item">
-          <span className="legend-swatch fox" /> {en.legendFox}
+          <span className="legend-swatch fox" /> {t.legendFox}
         </span>
         <span className="legend-item">
-          <span className="legend-swatch rabbit" /> {en.legendRabbit}
+          <span className="legend-swatch rabbit" /> {t.legendRabbit}
         </span>
         <span className="legend-item">
-          <span className="legend-swatch berry-ripe" /> {en.legendBerryRipe}
+          <span className="legend-swatch berry-ripe" /> {t.legendBerryRipe}
         </span>
         <span className="legend-item">
-          <span className="legend-swatch berry-empty" /> {en.legendBerryEmpty}
+          <span className="legend-swatch berry-empty" /> {t.legendBerryEmpty}
         </span>
-        <span className="legend-hint">{en.legendHint}</span>
+        <span className="legend-hint">{t.legendHint}</span>
       </div>
 
-      {/* Zoom / Reset View controls (bottom-right) */}
       <div className="canvas-zoom-controls">
         <button
           type="button"
           className="zoom-btn"
-          title="Zoom in"
+          title={t.zoomInTitle}
           onClick={() => setCamera(cameraZoom * 1.35)}
         >
           +
@@ -287,14 +286,14 @@ export function WorldCanvas() {
         <button
           type="button"
           className="zoom-btn"
-          title="Zoom out"
+          title={t.zoomOutTitle}
           onClick={() => setCamera(cameraZoom / 1.35)}
         >
           −
         </button>
         {(cameraZoom > 1.01 || followSelected) && (
           <button type="button" className="zoom-btn fit" onClick={resetCamera}>
-            {en.resetView}
+            {t.resetView}
           </button>
         )}
       </div>

@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
-import { en } from '../i18n/en';
 import { MetricsSample } from '../sim/metrics';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 
-function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSample[]): void {
+function drawPhasePlot(
+  canvas: HTMLCanvasElement,
+  samples: readonly MetricsSample[],
+  xAxisLabel: string,
+): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
@@ -39,7 +42,6 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
   maxR = Math.ceil(maxR / 20) * 20;
   maxF = Math.ceil(maxF / 10) * 10;
 
-  // Grid & axes
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -53,11 +55,10 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
   }
   ctx.stroke();
 
-  // Axis labels
   ctx.fillStyle = '#8ea1b5';
-  ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  ctx.font = '10px "Noto Sans Georgian", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(en.phaseXAxis, padL + plotW * 0.5, cssH - 6);
+  ctx.fillText(xAxisLabel, padL + plotW * 0.5, cssH - 6);
   ctx.fillText('0', padL, padT + plotH + 12);
   ctx.fillText(String(maxR), padL + plotW - 4, padT + plotH + 12);
 
@@ -66,7 +67,6 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
   ctx.fillText('0', padL - 5, padT + plotH);
 
   if (samples.length > 1) {
-    // Draw trajectory with age gradient (oldest dim indigo -> newest bright cyan-orange)
     const startIdx = Math.max(0, samples.length - 800);
     const total = samples.length - startIdx;
     ctx.lineWidth = 1.6;
@@ -87,7 +87,6 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
       ctx.stroke();
     }
 
-    // Current state head dot
     const last = samples[samples.length - 1];
     const hx = padL + (last.rabbitCount / maxR) * plotW;
     const hy = padT + plotH - (last.foxCount / maxF) * plotH;
@@ -104,6 +103,8 @@ function drawPhasePlot(canvas: HTMLCanvasElement, samples: readonly MetricsSampl
 }
 
 export function PopulationChart() {
+  const t = useStrings();
+  const locale = useSimStore((s) => s.locale);
   const uiVersion = useSimStore((s) => s.uiVersion);
   const world = useSimStore((s) => s.world);
 
@@ -141,21 +142,21 @@ export function PopulationChart() {
         },
       ],
       series: [
-        { label: en.tickLabel },
+        { label: t.tickLabel },
         {
-          label: en.rabbitsLabel,
+          label: t.rabbitsLabel,
           stroke: '#38bdf8',
           width: 2,
           fill: 'rgba(56, 189, 248, 0.08)',
         },
         {
-          label: en.foxesLabel,
+          label: t.foxesLabel,
           stroke: '#f97316',
           width: 2,
           fill: 'rgba(249, 115, 22, 0.10)',
         },
         {
-          label: en.berriesLabel,
+          label: t.berriesLabel,
           stroke: 'rgba(34, 197, 94, 0.42)',
           width: 1.2,
           dash: [4, 3],
@@ -182,7 +183,7 @@ export function PopulationChart() {
       plot.destroy();
       plotRef.current = null;
     };
-  }, []);
+  }, [locale, t.tickLabel, t.rabbitsLabel, t.foxesLabel, t.berriesLabel]);
 
   useEffect(() => {
     const samples = world.metrics;
@@ -204,19 +205,19 @@ export function PopulationChart() {
     }
 
     if (phaseCanvasRef.current) {
-      drawPhasePlot(phaseCanvasRef.current, samples);
+      drawPhasePlot(phaseCanvasRef.current, samples, t.phaseXAxis);
     }
-  }, [world, uiVersion]);
+  }, [world, uiVersion, t.phaseXAxis]);
 
   return (
     <>
       <section className="panel-card">
-        <h2 className="panel-card-title">{en.populationChartTitle}</h2>
+        <h2 className="panel-card-title">{t.populationChartTitle}</h2>
         <div ref={chartHostRef} className="chart-container" />
       </section>
 
       <section className="panel-card">
-        <h2 className="panel-card-title">{en.phasePlotTitle}</h2>
+        <h2 className="panel-card-title">{t.phasePlotTitle}</h2>
         <canvas ref={phaseCanvasRef} className="phase-canvas" />
       </section>
     </>

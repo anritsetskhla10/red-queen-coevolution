@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { en } from '../i18n/en';
 import { GENE_NAMES } from '../sim/config';
 import { GaEvent, GaEventType } from '../sim/gaEvents';
-import { useSimStore } from '../store/simStore';
+import { useSimStore, useStrings } from '../store/simStore';
 
 const EVENT_TYPES: readonly GaEventType[] = [
   'selection',
@@ -12,10 +11,9 @@ const EVENT_TYPES: readonly GaEventType[] = [
   'death',
 ];
 
-const GENE_ABBR = ['Sp', 'Vi', 'Sz', 'Fl', 'Fo', 'Ma', 'Wa'] as const;
-
 export function GaViewPanel() {
   useSimStore((s) => s.uiVersion);
+  const t = useStrings();
   const world = useSimStore((s) => s.world);
   const running = useSimStore((s) => s.running);
   const pauseOnNextSelection = useSimStore((s) => s.pauseOnNextSelection);
@@ -31,8 +29,8 @@ export function GaViewPanel() {
     death: true,
   });
 
-  const toggleFilter = (t: GaEventType) => {
-    setEnabledTypes((prev) => ({ ...prev, [t]: !prev[t] }));
+  const toggleFilter = (type: GaEventType) => {
+    setEnabledTypes((prev) => ({ ...prev, [type]: !prev[type] }));
   };
 
   const handlePauseOnNextSelection = () => {
@@ -55,9 +53,9 @@ export function GaViewPanel() {
     <>
       <section className="panel-card">
         <div className="panel-card-title">
-          <span>GA Live Event Log (last 200)</span>
+          <span>{t.gaLogTitle}</span>
           <button type="button" className="btn small" onClick={clearGaEventLog}>
-            Clear
+            {t.gaClearLog}
           </button>
         </div>
 
@@ -67,7 +65,7 @@ export function GaViewPanel() {
             className={`btn full ${pauseOnNextSelection ? 'active' : 'primary'}`}
             onClick={handlePauseOnNextSelection}
           >
-            {pauseOnNextSelection ? 'Waiting for next selection…' : 'Pause on next selection'}
+            {pauseOnNextSelection ? t.gaWaitingForSelection : t.gaPauseOnNextSelection}
           </button>
         </div>
 
@@ -79,7 +77,7 @@ export function GaViewPanel() {
               className={`ga-counter-pill ${type} ${enabledTypes[type] ? 'on' : 'off'}`}
               onClick={() => toggleFilter(type)}
             >
-              <span>{type}</span>
+              <span>{t.gaEventTypes[type]}</span>
               <strong>{world.eventCounters[type]}</strong>
             </button>
           ))}
@@ -90,14 +88,13 @@ export function GaViewPanel() {
         <div className="ga-log-list">
           {filtered.length === 0 ? (
             <div className="empty-state" style={{ padding: '16px 8px' }}>
-              No GA events captured yet. Run the simulation to watch live selection, crossover,
-              mutation, birth, and death events.
+              {t.gaLogEmpty}
             </div>
           ) : (
             filtered.map((ev) => (
               <div key={ev.seq} className={`ga-event-row ${ev.type}`}>
                 <div className="ga-event-head">
-                  <span className={`ga-type-tag ${ev.type}`}>{ev.type}</span>
+                  <span className={`ga-type-tag ${ev.type}`}>{t.gaEventTypes[ev.type]}</span>
                   <span className={`dot ${ev.species}`} />
                   <span className="ga-event-tick">t={ev.tick}</span>
                 </div>
@@ -105,7 +102,8 @@ export function GaViewPanel() {
                 {ev.type === 'selection' && (
                   <div className="ga-event-body">
                     <div>
-                      <strong>{ev.operator}</strong> → winner <strong>#{ev.winnerId}</strong>
+                      <strong>{t.operatorNames[ev.operator]}</strong> → {t.gaWinnerLabel}{' '}
+                      <strong>#{ev.winnerId}</strong>
                     </div>
                     <div className="ga-cand-list">
                       {ev.candidates.map((c) => (
@@ -125,14 +123,14 @@ export function GaViewPanel() {
                     <div>
                       #{ev.parentAId} × #{ev.parentBId}
                     </div>
-                    <div className="ga-bit-strip" aria-label="Uniform crossover bit strip">
+                    <div className="ga-bit-strip" aria-label={t.gaBitStripAria}>
                       {ev.sources.map((src, idx) => (
                         <span
                           key={GENE_NAMES[idx]}
                           className={`ga-bit ${src === 'A' ? 'from-a' : 'from-b'}`}
-                          title={`${en.genes[GENE_NAMES[idx]]}: Parent ${src}`}
+                          title={`${t.genes[GENE_NAMES[idx]]}: ${t.gaParentLabel} ${src}`}
                         >
-                          {GENE_ABBR[idx]}
+                          {t.geneAbbr[GENE_NAMES[idx]]}
                         </span>
                       ))}
                     </div>
@@ -141,7 +139,7 @@ export function GaViewPanel() {
 
                 {ev.type === 'mutation' && (
                   <div className="ga-event-body">
-                    <span>{en.genes[ev.gene]}: </span>
+                    <span>{t.genes[ev.gene]}: </span>
                     <code>
                       {ev.oldValue.toFixed(2)} → {ev.newValue.toFixed(2)}
                     </code>
@@ -150,14 +148,20 @@ export function GaViewPanel() {
 
                 {ev.type === 'birth' && (
                   <div className="ga-event-body">
-                    Child <strong>#{ev.childId}</strong> (Gen {ev.generation}) ·{' '}
-                    {ev.frozen ? 'frozen pool' : ev.asexual ? 'asexual' : 'sexual'}
+                    {t.gaChildLabel} <strong>#{ev.childId}</strong> ({t.meanGenLabel}{' '}
+                    {ev.generation}) ·{' '}
+                    {ev.frozen
+                      ? t.gaBirthFrozen
+                      : ev.asexual
+                        ? t.gaBirthAsexual
+                        : t.gaBirthSexual}
                   </div>
                 )}
 
                 {ev.type === 'death' && (
                   <div className="ga-event-body">
-                    #{ev.animalId} · cause: <strong>{ev.cause}</strong>
+                    #{ev.animalId} · {t.gaCauseLabel}:{' '}
+                    <strong>{t.gaDeathCauses[ev.cause]}</strong>
                   </div>
                 )}
               </div>
