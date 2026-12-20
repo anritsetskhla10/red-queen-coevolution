@@ -90,24 +90,53 @@ Statistical comparisons against each experiment's baseline use two-sided **Fishe
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **C1 vs C2** | OR=1.81, 0.2184 | 969.0 (**0.0279**) | 0.0 (**<0.0001**) | 1235.0 (0.9204) | 547.0 (**<0.0001**) | 1235.0 (0.9191) | 1001.5 (0.0851) |
 
-**Verdict:** **Supported** on coexistence duration ($p = 0.0279$), predator oscillation amplitude ($p < 0.0001$), and minimum predator population ($p < 0.0001$); **Inconclusive** on binary extinction counts ($p = 0.2184$).
+**Verdict:** **Supported** on coexistence distribution ($p = 0.0279$); **Inconclusive** on binary extinction counts ($p = 0.2184$). **Fairness note:** the low Fox CV (`0.045` vs `0.470`) and higher MinFox (`13` vs `2`) in generational mode are **artifacts of construction** (the fox population is reset to 20 at the end of every 1,500-tick epoch) and **must not be read as an ecological finding**.
 
-**Interpretation:** Generational GA yields significantly longer coexistence distribution (IQR shrinks from `11,823` to `3,818`, $p = 0.0279$) and dramatically dampens fox population volatility (Fox CV drops from `0.470` to `0.045`, MinFox rises from `2` to `13`, both $p < 0.0001$) because fox counts reset to 20 every 1,500 ticks rather than undergoing multi-cycle Lotka–Volterra booms. Because generational mode runs only 13 synchronized epochs over 20,000 ticks, predator trait adaptation is slower (`+0.015` vs `+0.051` fox speed/1k ticks) and retains higher fox diversity (`0.084` vs `0.030`). Extinctions in generational mode still occur in 32% of runs when foxes consume all 120 rabbits within a single 1,500-tick epoch before repopulation occurs (`16/50` rabbit extinctions).
+**Interpretation:** Generational GA yields a tighter coexistence distribution (IQR shrinks from `11,823` to `3,818`, $p = 0.0279$) while Rabbit CV (`0.634` vs `0.612`, $p = 0.9204$) and MinRab (`4` vs `3`, $p = 0.9191$) remain statistically indistinguishable from steady-state mode. Because fox counts reset to 20 every 1,500 ticks, Fox CV (`0.045`) and MinFox (`13`) are low/high purely by construction rather than emergent ecological damping. Running only 13 synchronized epochs over 20,000 ticks slows predator speed evolution (`+0.015` vs `+0.051` /1k ticks) and preserves higher fox diversity (`0.084` vs `0.030`), though 32% of generational runs still suffer rabbit extinction within a single epoch (`16/50`).
 
 ---
 
-## CIAO — Current Individual vs Ancestral Opponents
+## Experiment D — Tournament (`k = 3`) vs Roulette in Generational Mode
+
+**Hypothesis:** When selection operates over the **whole surviving population** (generational mode, `epochTicks = 1500`, `elitismCount = 2`) rather than 0–2 local neighbors inside `visionRadius` (Experiment B), Tournament (`k = 3`) and Roulette selection produce measurably different diversity, oscillation, and extinction outcomes.
+
+**Design:** Paired `n = 50` (`10001..10050`, 20,000 ticks, generational GA, both species evolving, throughput `3,476 ticks/s`).
+
+### Summary Metrics
+
+| Condition | Ext % (n) | Fox/Rab Ext | Coex Med (IQR) | Fox CV Med (IQR) | Rab CV Med (IQR) | MinFox Med (IQR) | MinRab Med (IQR) | Evolving Div (F / R) | Speed Slope /1k (F / R) | Vision Slope /1k (F / R) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **D1: Generational Tournament (k = 3)** | 32.0% (16/50) | 9 / 16 | 20,000 (3,818) | 0.045 (0.034) | 0.634 (0.224) | 13 (9) | 4 (10) | 0.084 / 0.052 | +0.015 / +0.039 | +0.66 / −0.05 |
+| **D2: Generational Roulette Wheel** | 16.0% (8/50) | 2 / 8 | 20,000 (0) | 0.048 (0.021) | 0.582 (0.189) | 14 (5) | 8 (12) | 0.120 / 0.091 | +0.017 / +0.043 | +0.50 / −0.06 |
+
+### Hypothesis Tests (D1 vs D2, Raw $p$ / Holm-Adjusted $p_{\text{adj}}$)
+
+| Comparison | Fisher Ext (OR, $p$ / $p_{\text{adj}}$) | Coex $U$ ($p$ / $p_{\text{adj}}$) | Fox CV $U$ ($p$ / $p_{\text{adj}}$) | Rab CV $U$ ($p$ / $p_{\text{adj}}$) | MinFox $U$ ($p$ / $p_{\text{adj}}$) | MinRab $U$ ($p$ / $p_{\text{adj}}$) | Evolving Div $U$ ($p$ / $p_{\text{adj}}$) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **D1 vs D2** | OR=2.47, 0.1000 / 0.1000 | 1059.0 (0.0795 / 0.0795) | 1099.5 (0.3011 / 0.3011) | 952.0 (**0.0403 / 0.0403**) | 1058.0 (0.1838 / 0.1838) | 936.5 (**0.0296 / 0.0296**) | 485.0 (**<0.0001 / <0.0001**) |
+
+**Verdict:** **Supported** on evolving genetic diversity ($p_{\text{adj}} < 0.0001$), Rabbit CV ($p_{\text{adj}} = 0.0403$), and MinRab ($p_{\text{adj}} = 0.0296$); **Inconclusive** on extinction counts (Fisher $p_{\text{adj}} = 0.1000$) and coexistence time ($p_{\text{adj}} = 0.0795$).
+
+**Interpretation (Comparison with Experiment B):** Unlike Experiment B—where steady-state local mate selection yielded no significant operator effect ($p_{\text{adj}} \ge 0.1077$) because ecological survival filtered candidates before mating—whole-population selection in generational mode produces a large, highly significant diversity gap (**0.120 / 0.091** under Roulette vs **0.084 / 0.052** under Tournament, $U = 485.0, p_{\text{adj}} < 0.0001$). Because `offspringCount = 0` during generational epochs, survivor fitnesses cluster narrowly in `[0.3, 0.7]`, causing fitness-proportional Roulette to exert weaker selection pressure than rank-based Tournament (`k = 3`). That gentler pressure preserves diversity and significantly reduces prey crashes (Rabbit CV `0.582` vs `0.634`, $p_{\text{adj}} = 0.0403$; MinRab `8` vs `4`, $p_{\text{adj}} = 0.0296$), with a non-significant trend toward fewer extinctions (`16%` vs `32%`, $p_{\text{adj}} = 0.1000$). Comparing Experiments B and D directly demonstrates that selection-operator impact depends strongly on GA replacement architecture (local steady-state vs global generational).
+
+---
+
+## CIAO — Current Individual vs Ancestral Opponents (Full Surviving Eval Coverage)
 
 **Hypothesis:** Under mutual co-evolution (A1), newer archived foxes catch more ancestral rabbits than older foxes (`foxProgressSlope > 0`), while newer archived rabbits evade foxes better than older rabbits (`rabbitDefenseSlope < 0`).
 
-**Design:** Top-20 fitness-ranked genomes archived every 1,000 ticks (`21 × 21` archive matrix, ticks `0..20,000`) across the first 3 surviving held-out evaluation seeds (`10003`, `10005`, `10006`). Each `(k, j)` pair played in a deterministic `800 × 500` headless arena (20 foxes vs 60 rabbits, 1,500 ticks, no reproduction; score = rabbits caught per fox).
+**Design:** Arena calibrated strictly on `TUNING_SEEDS` (`1600 × 1000` world, **20 foxes vs 120 rabbits**, 185 bushes, **300 ticks**, no reproduction; max possible score = `6.00` catches/fox) so no cell saturates the ceiling. Top-20 fitness-ranked genomes archived every 1,000 ticks (`21 × 21` matrices, ticks `0..20,000`) across **all 27 / 50 surviving A1 evaluation seeds** (`EVAL_SEEDS = 10001..10050`), saved as an averaged UI heatmap in `src/sim/data/evalCiaoAverage.json`.
 
-| Eval Seed | Matrix Size | Score Min / Max | Fox(0) vs Rab(0) | Fox(20k) vs Rab(0) | Fox(0) vs Rab(20k) | Fox(20k) vs Rab(20k) | Fox Progress Slope (/1k) | Rabbit Defense Slope (/1k) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **10003** | 21 × 21 | 1.35 / 3.00 | 2.30 | 2.85 | 2.55 | 2.85 | **+0.0129** | **−0.0163** |
-| **10005** | 21 × 21 | 1.30 / 3.00 | 2.50 | 2.90 | 1.85 | 2.45 | **+0.0245** | **−0.0065** |
-| **10006** | 21 × 21 | 1.45 / 3.00 | 2.65 | 3.00 | 1.70 | 2.25 | **+0.0212** | **−0.0300** |
+| Metric (All Surviving A1 Eval Seeds, $n = 27$) | Value |
+|---|---:|
+| **Surviving A1 seeds evaluated** | **27 / 50** (100% of surviving runs) |
+| **Max observed score / Max possible score** | **4.80 / 6.00 (80.0% of ceiling, ≤ 85% target)** |
+| **`foxProgressSlope` Median (IQR)** | **+0.0985 (0.0419)** catches/fox per 1k ticks |
+| **`foxProgressSlope > 0` Sign Test (exact binomial)** | **27 / 27** ($p = 1.49 \times 10^{-8} < 0.0001$) |
+| **`rabbitDefenseSlope` Median (IQR)** | **−0.0335 (0.0351)** catches/fox per 1k ticks |
+| **`rabbitDefenseSlope < 0` Sign Test (exact binomial)** | **25 / 27** ($p = 0.000006 < 0.0001$) |
+| **Averaged `21 × 21` matrix corners** | Fox(0) vs Rab(0) = `1.19` · Fox(20k) vs Rab(0) = `3.06` · Fox(0) vs Rab(20k) = `0.65` · Fox(20k) vs Rab(20k) = `2.59` |
 
 **Verdict:** **Supported.**
 
-**Interpretation:** All three held-out surviving runs exhibit the directional Red Queen arms-race signature: positive fox progress slopes (`+0.0129` to `+0.0245` catches/fox per 1k ticks) paired with negative rabbit defense slopes (`−0.0065` to `−0.0300`). In seeds `10005` and `10006`, evolved foxes at tick 20,000 nearly sweep ancestral tick-0 rabbits (`2.90–3.00` catches/fox), ancestral tick-0 foxes struggle against evolved tick-20,000 rabbits (`1.70–1.85`), and contemporary tick-20,000 matchups return near the initial balance (`2.25–2.45`). Even though extinction rates remain non-zero under finite spatial populations, the CIAO arena confirms genuine reciprocal co-adaptation between both species.
+**Interpretation:** Across all 27 surviving held-out A1 runs—with zero ceiling saturation (`max = 4.80 / 6.00 = 80.0%` across all `11,907` arena cells)—evolved foxes significantly improve against ancestral prey in **27/27** runs (median `+0.0985/1k`, binomial $p < 0.0001$), and evolved rabbits significantly improve evasion against ancestral predators in **25/27** runs (median `−0.0335/1k`, binomial $p = 0.000006$). In the averaged `21 × 21` heatmap, tick-20k foxes catch `2.57×` more ancestral tick-0 rabbits (`3.06` vs `1.19`), while ancestral tick-0 foxes catch `45%` fewer evolved tick-20k rabbits (`0.65` vs `1.19`). Notably, contemporary `Fox(20k) vs Rab(20k)` scores (`2.59`) remain higher than `Fox(0) vs Rab(0)` (`1.19`), confirming that foxes gain a net offensive edge over time—consistent with the predator-driven instability observed in Experiment A.

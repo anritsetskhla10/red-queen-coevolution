@@ -159,9 +159,11 @@ export interface I18nStrings {
   expTabA: string;
   expTabB: string;
   expTabC: string;
+  expTabD: string;
   experimentADesc: string;
   experimentBDesc: string;
   experimentCDesc: string;
+  experimentDDesc: string;
   seedsCountLabel: string;
   baseSeedLabel: string;
   tickLimitLabel: string;
@@ -200,6 +202,10 @@ export interface I18nStrings {
   // CIAO
   ciaoSectionTitle: string;
   ciaoRunButton: string;
+  ciaoShowAvgButton: string;
+  ciaoAvgHeatmapTitle: string;
+  ciaoCeilingNote: string;
+  ciaoSignTestLabel: string;
   ciaoHint: string;
   ciaoHeatmapTitle: string;
   ciaoFoxAxis: string;
@@ -410,12 +416,15 @@ export const en: I18nStrings = {
   expTabA: 'Exp A',
   expTabB: 'Exp B',
   expTabC: 'Exp C',
+  expTabD: 'Exp D',
   experimentADesc:
     'A1 (both evolving) vs A2 (random frozen rabbits) vs A3 (random frozen foxes) vs A4 (pre-evolved static foxes) vs A5 (pre-evolved static rabbits).',
   experimentBDesc:
     'Selection pressure comparison: Tournament (k=2, 3, 5) vs Roulette Wheel with both species evolving.',
   experimentCDesc:
     'Steady-State GA vs Classic Generational GA (1,500-tick epochs, elitism = 2, tournament k = 3).',
+  experimentDDesc:
+    'Generational Tournament (k = 3) vs Generational Roulette Wheel (whole-population selection, 1,500-tick epochs, elitism = 2).',
   seedsCountLabel: 'Seeds (Paired)',
   baseSeedLabel: 'Base Seed',
   tickLimitLabel: 'Tick Limit',
@@ -461,11 +470,17 @@ export const en: I18nStrings = {
     B4_tournament_k5: 'Tourn k=5',
     C1_steady_state: 'Steady-State',
     C2_generational: 'Generational',
+    D1_gen_tournament_k3: 'Gen Tourn k=3',
+    D2_gen_roulette: 'Gen Roulette',
   },
 
   // CIAO
   ciaoSectionTitle: 'CIAO Cross-Generation Arena',
-  ciaoRunButton: 'Run CIAO',
+  ciaoRunButton: 'Run Live CIAO',
+  ciaoShowAvgButton: 'Eval Avg Heatmap',
+  ciaoAvgHeatmapTitle: 'Averaged CIAO Matrix (All Surviving Eval Seeds)',
+  ciaoCeilingNote: 'Max observed / ceiling',
+  ciaoSignTestLabel: 'Sign test',
   ciaoHint:
     'Archives top 20 genomes every 1,000 ticks during live runs. Requires ≥ 2 archives per species.',
   ciaoHeatmapTitle: 'CIAO Matrix (Fox vs Ancestral Rabbits)',

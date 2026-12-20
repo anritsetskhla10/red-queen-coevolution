@@ -138,6 +138,9 @@ if (!arg || arg === 'B') {
 if (!arg || arg === 'C') {
   runOne('experimentC', 'Experiment C — Steady-State vs Classic Generational GA');
 }
+if (!arg || arg === 'D') {
+  runOne('experimentD', 'Experiment D — Generational Tournament (k=3) vs Roulette Selection');
+}
 if (!arg || arg === 'ciao') {
   runCiaoEvaluation();
 }

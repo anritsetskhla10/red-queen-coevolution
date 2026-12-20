@@ -189,12 +189,15 @@ export const ka: I18nStrings = {
   expTabA: 'ექსპ. A',
   expTabB: 'ექსპ. B',
   expTabC: 'ექსპ. C',
+  expTabD: 'ექსპ. D',
   experimentADesc:
     'A1 (ორივე ევოლუციონირებადი) vs A2 (გაყინული შემთხვევითი კურდღელი) vs A3 (გაყინული შემთხვევითი მელია) vs A4 (წინასწარ ევოლუციონირებული სტატიკური მელია) vs A5 (წინასწარ ევოლუციონირებული სტატიკური კურდღელი).',
   experimentBDesc:
     'სელექციის წნეხის შედარება: ტურნირი (k=2, 3, 5) vs რულეტი, როდესაც ორივე სახეობა ევოლუციონირებს.',
   experimentCDesc:
     'უწყვეტი (steady-state) GA vs კლასიკური თაობითი GA (1,500-ბიჯიანი ეპოქები, ელიტიზმი = 2, ტურნირი k = 3).',
+  experimentDDesc:
+    'თაობითი ტურნირი (k = 3) vs თაობითი რულეტი (მთელ პოპულაციაზე სელექცია, 1,500-ბიჯიანი ეპოქები, ელიტიზმი = 2).',
   seedsCountLabel: 'Seed რაოდენობა',
   baseSeedLabel: 'საწყისი Seed',
   tickLimitLabel: 'ბიჯების ლიმიტი',
@@ -240,11 +243,17 @@ export const ka: I18nStrings = {
     B4_tournament_k5: 'ტურნ. k=5',
     C1_steady_state: 'უწყვეტი',
     C2_generational: 'თაობითი',
+    D1_gen_tournament_k3: 'თაობ. ტურნ. k=3',
+    D2_gen_roulette: 'თაობ. რულეტი',
   },
 
   // CIAO
   ciaoSectionTitle: 'CIAO თაობათაშორისი არენა',
-  ciaoRunButton: 'CIAO გაშვება',
+  ciaoRunButton: 'ცოცხალი CIAO',
+  ciaoShowAvgButton: 'შეფასების საშუალო',
+  ciaoAvgHeatmapTitle: 'საშუალო CIAO მატრიცა (ყველა გადარჩენილი შეფასების Seed)',
+  ciaoCeilingNote: 'მაქს. ქულა / ზღვარი',
+  ciaoSignTestLabel: 'ნიშნების ტესტი',
   ciaoHint:
     'ყოველ 1,000 ბიჯში ინახავს 20 საუკეთესო გენომს. საჭიროა ≥ 2 არქივი თითო სახეობისთვის.',
   ciaoHeatmapTitle: 'CIAO მატრიცა (მელია vs წინაპარი კურდღლები)',

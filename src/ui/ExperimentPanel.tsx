@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
-import { CiaoMatrixResult, computeCiaoMatrix } from '../sim/ciao';
+import {
+  CiaoAggregateResult,
+  CiaoMatrixResult,
+  computeCiaoMatrix,
+} from '../sim/ciao';
+import evalCiaoAverageData from '../sim/data/evalCiaoAverage.json';
 import {
   ConditionAggregate,
   EVAL_SEEDS,
@@ -14,6 +19,8 @@ import type { WorkerInMessage, WorkerOutMessage } from '../worker/experiment.wor
 import ExperimentWorker from '../worker/experiment.worker?worker';
 import { BoxPlot } from './BoxPlot';
 import { CiaoHeatmap } from './CiaoHeatmap';
+
+const EVAL_CIAO_AGGREGATE = evalCiaoAverageData as CiaoAggregateResult;
 
 function downloadFile(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
@@ -252,7 +259,10 @@ export function ExperimentPanel() {
   const [results, setResults] = useState<ExperimentResults | null>(null);
   const [statusKind, setStatusKind] = useState<'none' | 'running' | 'cancelled' | 'error'>('none');
   const [errorDetail, setErrorDetail] = useState<string>('');
-  const [ciaoResult, setCiaoResult] = useState<CiaoMatrixResult | null>(null);
+  const [ciaoResult, setCiaoResult] = useState<CiaoMatrixResult | null>(
+    EVAL_CIAO_AGGREGATE.averagedMatrix,
+  );
+  const [ciaoMode, setCiaoMode] = useState<'avg' | 'live'>('avg');
 
   const workerRef = useRef<Worker | null>(null);
 
@@ -321,7 +331,13 @@ export function ExperimentPanel() {
   const handleRunCiao = () => {
     if (world.foxArchives.length < 2 || world.rabbitArchives.length < 2) return;
     const mat = computeCiaoMatrix(world.foxArchives, world.rabbitArchives, world.config, 4242);
+    setCiaoMode('live');
     setCiaoResult(mat);
+  };
+
+  const handleShowAvgCiao = () => {
+    setCiaoMode('avg');
+    setCiaoResult(EVAL_CIAO_AGGREGATE.averagedMatrix);
   };
 
   const handleExportJson = () => {
@@ -382,6 +398,14 @@ export function ExperimentPanel() {
           >
             {t.expTabC}
           </button>
+          <button
+            type="button"
+            className={experimentId === 'experimentD' ? 'active' : ''}
+            onClick={() => setExperimentId('experimentD')}
+            disabled={running}
+          >
+            {t.expTabD}
+          </button>
         </div>
 
         <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
@@ -389,7 +413,9 @@ export function ExperimentPanel() {
             ? t.experimentADesc
             : experimentId === 'experimentB'
               ? t.experimentBDesc
-              : t.experimentCDesc}
+              : experimentId === 'experimentC'
+                ? t.experimentCDesc
+                : t.experimentDDesc}
         </p>
 
         <div className="counts-grid">
@@ -478,21 +504,54 @@ export function ExperimentPanel() {
       <section className="panel-card">
         <div className="field-row">
           <h2 className="panel-card-title">{t.ciaoSectionTitle}</h2>
-          <button
-            type="button"
-            className="btn small"
-            disabled={world.foxArchives.length < 2 || world.rabbitArchives.length < 2}
-            onClick={handleRunCiao}
-          >
-            {t.ciaoRunButton} ({world.foxArchives.length}×{world.rabbitArchives.length})
-          </button>
+          <div className="btn-row">
+            <button
+              type="button"
+              className={`btn small ${ciaoMode === 'avg' ? 'active' : ''}`}
+              onClick={handleShowAvgCiao}
+            >
+              {t.ciaoShowAvgButton} (n={EVAL_CIAO_AGGREGATE.seedCount})
+            </button>
+            <button
+              type="button"
+              className={`btn small ${ciaoMode === 'live' ? 'active' : ''}`}
+              disabled={world.foxArchives.length < 2 || world.rabbitArchives.length < 2}
+              onClick={handleRunCiao}
+            >
+              {t.ciaoRunButton} ({world.foxArchives.length}×{world.rabbitArchives.length})
+            </button>
+          </div>
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{t.ciaoHint}</div>
+        {ciaoMode === 'avg' && (
+          <div className="stat-test-row">
+            <div>
+              {t.ciaoCeilingNote}:{' '}
+              <strong>
+                {EVAL_CIAO_AGGREGATE.maxObservedScore.toFixed(2)} /{' '}
+                {EVAL_CIAO_AGGREGATE.maxPossibleScore.toFixed(2)} (
+                {(EVAL_CIAO_AGGREGATE.ceilingRatio * 100).toFixed(1)}%)
+              </strong>
+            </div>
+            <div>
+              {t.ciaoSignTestLabel}: {t.speciesFox} {EVAL_CIAO_AGGREGATE.foxSignTest.positiveCount}/
+              {EVAL_CIAO_AGGREGATE.foxSignTest.nNonZero} (p=
+              {formatPValue(EVAL_CIAO_AGGREGATE.foxSignTest.pValue)}) · {t.speciesRabbit}{' '}
+              {EVAL_CIAO_AGGREGATE.rabbitSignTest.negativeCount}/
+              {EVAL_CIAO_AGGREGATE.rabbitSignTest.nNonZero} (p=
+              {formatPValue(EVAL_CIAO_AGGREGATE.rabbitSignTest.pValue)})
+            </div>
+          </div>
+        )}
       </section>
 
       {ciaoResult && (
         <CiaoHeatmap
-          title={t.ciaoHeatmapTitle}
+          title={
+            ciaoMode === 'avg'
+              ? `${t.ciaoAvgHeatmapTitle} (n=${EVAL_CIAO_AGGREGATE.seedCount})`
+              : t.ciaoHeatmapTitle
+          }
           foxAxisLabel={t.ciaoFoxAxis}
           rabbitAxisLabel={t.ciaoRabbitAxis}
           scoreUnitLabel={t.ciaoScoreUnit}

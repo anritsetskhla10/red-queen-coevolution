@@ -30,7 +30,7 @@ export function assertTuningSeedsOnly(seeds: readonly number[]): void {
   }
 }
 
-export type ExperimentId = 'experimentA' | 'experimentB' | 'experimentC';
+export type ExperimentId = 'experimentA' | 'experimentB' | 'experimentC' | 'experimentD';
 
 export interface ExperimentConditionSpec {
   id: string;
@@ -324,16 +324,57 @@ export function buildExperimentConditions(experimentId: ExperimentId): Experimen
     ];
   }
 
-  // Experiment C: Steady-state vs Generational (n = 50, tournament k = 3)
+  if (experimentId === 'experimentC') {
+    // Experiment C: Steady-state vs Generational (n = 50, tournament k = 3)
+    return [
+      {
+        id: 'C1_steady_state',
+        label: 'C1: Steady-State GA',
+        shortLabel: 'Steady-State',
+        color: '#38bdf8',
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.gaMode = 'steadyState';
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return { config: cfg };
+        },
+      },
+      {
+        id: 'C2_generational',
+        label: 'C2: Generational GA (1500-tick epochs, elitism=2)',
+        shortLabel: 'Generational',
+        color: '#f97316',
+        apply: (base) => {
+          const cfg = cloneConfig(base);
+          cfg.gaMode = 'generational';
+          cfg.epochTicks = 1500;
+          cfg.elitismCount = 2;
+          cfg.selectionOperator = 'tournament';
+          cfg.tournamentSize = 3;
+          cfg.fox.evolutionMode = 'evolving';
+          cfg.rabbit.evolutionMode = 'evolving';
+          return { config: cfg };
+        },
+      },
+    ];
+  }
+
+  // Experiment D: Tournament (k = 3) vs Roulette in GENERATIONAL mode (whole-population selection)
   return [
     {
-      id: 'C1_steady_state',
-      label: 'C1: Steady-State GA',
-      shortLabel: 'Steady-State',
+      id: 'D1_gen_tournament_k3',
+      label: 'D1: Generational Tournament (k = 3)',
+      shortLabel: 'Gen Tourn k=3',
       color: '#38bdf8',
+      tournamentK: 3,
       apply: (base) => {
         const cfg = cloneConfig(base);
-        cfg.gaMode = 'steadyState';
+        cfg.gaMode = 'generational';
+        cfg.epochTicks = 1500;
+        cfg.elitismCount = 2;
         cfg.selectionOperator = 'tournament';
         cfg.tournamentSize = 3;
         cfg.fox.evolutionMode = 'evolving';
@@ -342,17 +383,17 @@ export function buildExperimentConditions(experimentId: ExperimentId): Experimen
       },
     },
     {
-      id: 'C2_generational',
-      label: 'C2: Generational GA (1500-tick epochs, elitism=2)',
-      shortLabel: 'Generational',
+      id: 'D2_gen_roulette',
+      label: 'D2: Generational Roulette Wheel',
+      shortLabel: 'Gen Roulette',
       color: '#f97316',
+      isRoulette: true,
       apply: (base) => {
         const cfg = cloneConfig(base);
         cfg.gaMode = 'generational';
         cfg.epochTicks = 1500;
         cfg.elitismCount = 2;
-        cfg.selectionOperator = 'tournament';
-        cfg.tournamentSize = 3;
+        cfg.selectionOperator = 'roulette';
         cfg.fox.evolutionMode = 'evolving';
         cfg.rabbit.evolutionMode = 'evolving';
         return { config: cfg };
