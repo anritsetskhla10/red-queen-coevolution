@@ -53,7 +53,7 @@ export const PRESETS: readonly PresetDefinition[] = [
   },
 ];
 
-export type ActiveTab = 'controls' | 'charts' | 'inspector' | 'experiments';
+export type ActiveTab = 'controls' | 'charts' | 'inspector' | 'gaView' | 'experiments';
 
 interface SimState {
   world: World;
@@ -77,6 +77,7 @@ interface SimState {
   activeTab: ActiveTab;
   selectedGene: GeneName;
   showAboutModal: boolean;
+  pauseOnNextSelection: boolean;
 
   // Monotonic UI sync counter (bumped at ~10 Hz or on explicit actions)
   uiVersion: number;
@@ -115,6 +116,8 @@ interface SimState {
   setActiveTab: (tab: ActiveTab) => void;
   setSelectedGene: (gene: GeneName) => void;
   setShowAboutModal: (show: boolean) => void;
+  setPauseOnNextSelection: (pause: boolean) => void;
+  clearGaEventLog: () => void;
   applyPreset: (presetId: string) => void;
   bumpUiVersion: () => void;
 }
@@ -143,6 +146,7 @@ export const useSimStore = create<SimState>((set, get) => ({
   activeTab: 'controls',
   selectedGene: 'speed',
   showAboutModal: false,
+  pauseOnNextSelection: false,
 
   uiVersion: 0,
 
@@ -160,12 +164,14 @@ export const useSimStore = create<SimState>((set, get) => ({
     const nextSeed = (newSeed !== undefined ? newSeed : state.seed) >>> 0;
     const nextConfig = cloneConfig(newConfig ?? state.config);
     const nextWorld = new World(nextConfig, nextSeed, { archiveInterval: 1000 });
+    nextWorld.eventLogEnabled = state.activeTab === 'gaView';
     set((s) => ({
       world: nextWorld,
       config: nextConfig,
       seed: nextSeed,
       selectedAnimalId: null,
       followSelected: false,
+      pauseOnNextSelection: false,
       uiVersion: s.uiVersion + 1,
     }));
   },
@@ -280,9 +286,18 @@ export const useSimStore = create<SimState>((set, get) => ({
       followSelected: false,
     }),
 
-  setActiveTab: (activeTab) => set({ activeTab }),
+  setActiveTab: (activeTab) => {
+    const { world } = get();
+    world.eventLogEnabled = activeTab === 'gaView';
+    set((s) => ({ activeTab, uiVersion: s.uiVersion + 1 }));
+  },
   setSelectedGene: (selectedGene) => set({ selectedGene }),
   setShowAboutModal: (showAboutModal) => set({ showAboutModal }),
+  setPauseOnNextSelection: (pauseOnNextSelection) => set({ pauseOnNextSelection }),
+  clearGaEventLog: () => {
+    get().world.clearEventLog();
+    set((s) => ({ uiVersion: s.uiVersion + 1 }));
+  },
 
   applyPreset: (presetId) => {
     const preset = PRESETS.find((p) => p.id === presetId);

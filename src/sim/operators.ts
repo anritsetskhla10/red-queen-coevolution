@@ -1,4 +1,4 @@
-import { GENE_NAMES, SimConfig, Species, getSpeciesConfig } from './config';
+import { GENE_NAMES, GeneName, SimConfig, Species, getSpeciesConfig } from './config';
 import { Animal } from './entities';
 import { Genome, clamp, cloneGenome } from './genome';
 import { SeededRng } from './rng';
@@ -141,11 +141,21 @@ export function rouletteSelect<T>(
 
 /**
  * Uniform crossover: each gene is chosen independently 50/50 from parentA or parentB.
+ * Optional `sourcesOut` records 'A' or 'B' per gene with zero overhead when omitted.
  */
-export function uniformCrossover(parentA: Genome, parentB: Genome, rng: SeededRng): Genome {
+export function uniformCrossover(
+  parentA: Genome,
+  parentB: Genome,
+  rng: SeededRng,
+  sourcesOut?: ('A' | 'B')[],
+): Genome {
   const child = {} as Genome;
   for (const gene of GENE_NAMES) {
-    child[gene] = rng.chance(0.5) ? parentA[gene] : parentB[gene];
+    const fromA = rng.chance(0.5);
+    child[gene] = fromA ? parentA[gene] : parentB[gene];
+    if (sourcesOut) {
+      sourcesOut.push(fromA ? 'A' : 'B');
+    }
   }
   return child;
 }
@@ -153,12 +163,14 @@ export function uniformCrossover(parentA: Genome, parentB: Genome, rng: SeededRn
 /**
  * Gaussian mutation: each gene mutates independently with probability mutationRate,
  * adding N(0, (mutationSigma * rangeSpan)^2) and clamping to the species gene range.
+ * Optional `onMutate` callback fires only when provided (zero overhead when disabled).
  */
 export function gaussianMutation(
   genome: Genome,
   species: Species,
   config: SimConfig,
   rng: SeededRng,
+  onMutate?: (gene: GeneName, oldValue: number, newValue: number) => void,
 ): Genome {
   const ranges = getSpeciesConfig(config, species).geneRanges;
   const mutated = cloneGenome(genome);
@@ -173,7 +185,12 @@ export function gaussianMutation(
     if (rng.chance(rate)) {
       const { min, max } = ranges[gene];
       const stdDev = sigmaScale * (max - min);
-      mutated[gene] = clamp(mutated[gene] + rng.gaussian(0, stdDev), min, max);
+      const oldVal = mutated[gene];
+      const nextVal = clamp(oldVal + rng.gaussian(0, stdDev), min, max);
+      mutated[gene] = nextVal;
+      if (onMutate) {
+        onMutate(gene, oldVal, nextVal);
+      }
     }
   }
 

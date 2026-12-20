@@ -66,10 +66,18 @@ export function WorldCanvas() {
         } else {
           tickAccumulator -= steps;
         }
+        let pausedBySelection = false;
         for (let i = 0; i < steps; i++) {
           world.step();
+          if (state.pauseOnNextSelection && world.hadSelectionThisTick) {
+            state.setRunning(false);
+            state.setPauseOnNextSelection(false);
+            state.bumpUiVersion();
+            pausedBySelection = true;
+            break;
+          }
         }
-        if (steps > 0 && now - lastUiSync >= UI_SYNC_INTERVAL_MS) {
+        if (!pausedBySelection && steps > 0 && now - lastUiSync >= UI_SYNC_INTERVAL_MS) {
           lastUiSync = now;
           state.bumpUiVersion();
         }

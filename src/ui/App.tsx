@@ -3,6 +3,7 @@ import { ActiveTab, useSimStore } from '../store/simStore';
 import { AboutModal } from './AboutModal';
 import { ControlPanel } from './ControlPanel';
 import { ExperimentPanel } from './ExperimentPanel';
+import { GaViewPanel } from './GaViewPanel';
 import { GeneChart } from './GeneChart';
 import { GenomeInspector } from './GenomeInspector';
 import { PopulationChart } from './PopulationChart';
@@ -12,6 +13,7 @@ const TABS: readonly { id: ActiveTab; label: string }[] = [
   { id: 'controls', label: en.tabControls },
   { id: 'charts', label: en.tabCharts },
   { id: 'inspector', label: en.tabInspector },
+  { id: 'gaView', label: 'GA View' },
   { id: 'experiments', label: en.tabExperiments },
 ];
 
@@ -98,6 +100,7 @@ export function App() {
             </>
           )}
           {activeTab === 'inspector' && <GenomeInspector />}
+          {activeTab === 'gaView' && <GaViewPanel />}
           {activeTab === 'experiments' && <ExperimentPanel />}
         </div>
       </aside>

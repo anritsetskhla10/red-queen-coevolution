@@ -2,6 +2,12 @@ import { SteeringContext, SteeringOutput, computeSteering } from './behavior';
 import { GenomeArchiveSnapshot, captureTopArchive } from './ciao';
 import { SimConfig, Species, cloneConfig, getSpeciesConfig } from './config';
 import { Animal, BehaviorState, BerryBush, DeathEvent, ForageEvent } from './entities';
+import {
+  GaEvent,
+  GaEventCounters,
+  MAX_GA_EVENT_LOG,
+  createEmptyEventCounters,
+} from './gaEvents';
 import { Genome, clamp, cloneGenome, randomGenome } from './genome';
 import {
   ExtinctionRecord,
@@ -85,6 +91,13 @@ export class World {
   foxArchives: GenomeArchiveSnapshot[] = [];
   rabbitArchives: GenomeArchiveSnapshot[] = [];
 
+  /** Zero-overhead flag: when false, no GA event objects are allocated. */
+  eventLogEnabled = false;
+  eventLog: GaEvent[] = [];
+  eventCounters: GaEventCounters = createEmptyEventCounters();
+  hadSelectionThisTick = false;
+  private nextEventSeq = 1;
+
   protected initialFoxPool: Genome[] = [];
   protected initialRabbitPool: Genome[] = [];
   protected readonly options: WorldOptions;
@@ -152,6 +165,10 @@ export class World {
     this.minFoxCount = this.config.initialFoxes;
     this.minRabbitCount = this.config.initialRabbits;
     this.currentEpoch = 1;
+    this.eventLog = [];
+    this.eventCounters = createEmptyEventCounters();
+    this.hadSelectionThisTick = false;
+    this.nextEventSeq = 1;
     this.extinction = {
       foxExtinctionTick: null,
       rabbitExtinctionTick: null,
@@ -281,6 +298,7 @@ export class World {
   /** Advances the simulation by exactly 1 fixed tick (dt = 1). */
   step(): void {
     this.tick++;
+    this.hadSelectionThisTick = false;
 
     const count = this.animals.length;
     this.ensureSteeringCapacity(count);
@@ -545,13 +563,63 @@ export class World {
             ? tournamentSelect(this.scratchCandidates, getFitness, cfg.tournamentSize, this.rng)
             : rouletteSelect(this.scratchCandidates, getFitness, this.rng);
 
+        this.hadSelectionThisTick = true;
+        if (this.eventLogEnabled) {
+          this.pushEvent({
+            seq: this.nextEventSeq++,
+            type: 'selection',
+            tick: this.tick,
+            species: parent.species,
+            operator: cfg.selectionOperator,
+            candidates: this.scratchCandidates.map((c) => ({
+              id: c.id,
+              fitness: getFitness(c),
+            })),
+            winnerId: mate.id,
+          });
+        }
+
         if (spCfg.evolutionMode === 'frozen') {
           childGenome = cloneGenome(this.rng.pick(pool));
         } else {
-          const base = cfg.crossoverEnabled
-            ? uniformCrossover(parent.genome, mate.genome, this.rng)
-            : cloneGenome(this.rng.chance(0.5) ? parent.genome : mate.genome);
-          childGenome = gaussianMutation(base, parent.species, cfg, this.rng);
+          let base: Genome;
+          if (cfg.crossoverEnabled) {
+            const sources = this.eventLogEnabled ? ([] as ('A' | 'B')[]) : undefined;
+            base = uniformCrossover(parent.genome, mate.genome, this.rng, sources);
+            if (sources) {
+              this.pushEvent({
+                seq: this.nextEventSeq++,
+                type: 'crossover',
+                tick: this.tick,
+                species: parent.species,
+                parentAId: parent.id,
+                parentBId: mate.id,
+                sources,
+              });
+            }
+          } else {
+            base = cloneGenome(this.rng.chance(0.5) ? parent.genome : mate.genome);
+          }
+
+          childGenome = gaussianMutation(
+            base,
+            parent.species,
+            cfg,
+            this.rng,
+            this.eventLogEnabled
+              ? (gene, oldValue, newValue) => {
+                  this.pushEvent({
+                    seq: this.nextEventSeq++,
+                    type: 'mutation',
+                    tick: this.tick,
+                    species: parent.species,
+                    gene,
+                    oldValue,
+                    newValue,
+                  });
+                }
+              : undefined,
+          );
         }
 
         const paidParent = Math.min(halfCost, Math.max(0, parent.energy - 1));
@@ -573,7 +641,25 @@ export class World {
         if (spCfg.evolutionMode === 'frozen') {
           childGenome = cloneGenome(this.rng.pick(pool));
         } else {
-          childGenome = gaussianMutation(parent.genome, parent.species, cfg, this.rng);
+          childGenome = gaussianMutation(
+            parent.genome,
+            parent.species,
+            cfg,
+            this.rng,
+            this.eventLogEnabled
+              ? (gene, oldValue, newValue) => {
+                  this.pushEvent({
+                    seq: this.nextEventSeq++,
+                    type: 'mutation',
+                    tick: this.tick,
+                    species: parent.species,
+                    gene,
+                    oldValue,
+                    newValue,
+                  });
+                }
+              : undefined,
+          );
         }
 
         parent.energy -= spCfg.reproCost;
@@ -603,6 +689,19 @@ export class World {
       });
 
       this.newborns.push(child);
+      if (this.eventLogEnabled) {
+        this.pushEvent({
+          seq: this.nextEventSeq++,
+          type: 'birth',
+          tick: this.tick,
+          species: parent.species,
+          childId: child.id,
+          generation: childGeneration,
+          parentIds,
+          asexual: parentIds[1] === null,
+          frozen: spCfg.evolutionMode === 'frozen',
+        });
+      }
       if (parent.species === 'fox') {
         this.stats.totalFoxBirths++;
       } else {
@@ -698,10 +797,60 @@ export class World {
               ? tournamentSelect(survivorAnimals, getFitness, cfg.tournamentSize, this.rng)
               : rouletteSelect(survivorAnimals, getFitness, this.rng);
 
-          const base = cfg.crossoverEnabled
-            ? uniformCrossover(parentA.genome, parentB.genome, this.rng)
-            : cloneGenome(this.rng.chance(0.5) ? parentA.genome : parentB.genome);
-          childGenome = gaussianMutation(base, species, cfg, this.rng);
+          this.hadSelectionThisTick = true;
+          if (this.eventLogEnabled) {
+            this.pushEvent({
+              seq: this.nextEventSeq++,
+              type: 'selection',
+              tick: this.tick,
+              species,
+              operator: cfg.selectionOperator,
+              candidates: survivors.slice(0, 5).map((s) => ({
+                id: s.animal.id,
+                fitness: s.fitness,
+              })),
+              winnerId: parentA.id,
+            });
+          }
+
+          let base: Genome;
+          if (cfg.crossoverEnabled) {
+            const sources = this.eventLogEnabled ? ([] as ('A' | 'B')[]) : undefined;
+            base = uniformCrossover(parentA.genome, parentB.genome, this.rng, sources);
+            if (sources) {
+              this.pushEvent({
+                seq: this.nextEventSeq++,
+                type: 'crossover',
+                tick: this.tick,
+                species,
+                parentAId: parentA.id,
+                parentBId: parentB.id,
+                sources,
+              });
+            }
+          } else {
+            base = cloneGenome(this.rng.chance(0.5) ? parentA.genome : parentB.genome);
+          }
+
+          childGenome = gaussianMutation(
+            base,
+            species,
+            cfg,
+            this.rng,
+            this.eventLogEnabled
+              ? (gene, oldValue, newValue) => {
+                  this.pushEvent({
+                    seq: this.nextEventSeq++,
+                    type: 'mutation',
+                    tick: this.tick,
+                    species,
+                    gene,
+                    oldValue,
+                    newValue,
+                  });
+                }
+              : undefined,
+          );
           parentIds = [parentA.id, parentB.id];
         }
 
@@ -743,13 +892,25 @@ export class World {
         } else {
           this.stats.totalRabbitDeaths++;
         }
+        const cause =
+          animal.energy <= -500 ? 'predation' : animal.energy <= 0 ? 'starvation' : 'oldAge';
+        if (this.eventLogEnabled) {
+          this.pushEvent({
+            seq: this.nextEventSeq++,
+            type: 'death',
+            tick: this.tick,
+            species: animal.species,
+            animalId: animal.id,
+            cause,
+          });
+        }
         this.recentDeaths.push({
           x: animal.x,
           y: animal.y,
           heading: animal.heading,
           species: animal.species,
           size: animal.genome.size,
-          cause: animal.energy <= -500 ? 'predation' : 'natural',
+          cause: cause === 'predation' ? 'predation' : 'natural',
           tick: this.tick,
         });
       } else {
@@ -882,6 +1043,19 @@ export class World {
       else rabbits++;
     }
     return { foxes, rabbits };
+  }
+
+  clearEventLog(): void {
+    this.eventLog.length = 0;
+    this.eventCounters = createEmptyEventCounters();
+  }
+
+  private pushEvent(event: GaEvent): void {
+    this.eventCounters[event.type]++;
+    this.eventLog.push(event);
+    if (this.eventLog.length > MAX_GA_EVENT_LOG) {
+      this.eventLog.splice(0, this.eventLog.length - MAX_GA_EVENT_LOG);
+    }
   }
 
   private ensureSteeringCapacity(needed: number): void {
