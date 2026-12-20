@@ -51,3 +51,15 @@ const expB = runExperimentBatch({
 
 if (!expB) throw new Error('Experiment B failed');
 printSummary('Experiment B — Tournament (k=2, 3, 5) vs Roulette Selection', expB);
+
+const expC = runExperimentBatch({
+  experimentId: 'experimentC',
+  baseConfig: DEFAULT_CONFIG,
+  seedCount: EVAL_SEEDS.length,
+  baseSeed: EVAL_SEEDS[0],
+  seeds: EVAL_SEEDS,
+  tickLimit: 20_000,
+});
+
+if (!expC) throw new Error('Experiment C failed');
+printSummary('Experiment C — Steady-State vs Generational GA', expC);

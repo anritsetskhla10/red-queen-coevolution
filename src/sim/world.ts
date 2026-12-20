@@ -81,6 +81,7 @@ export class World {
 
   minFoxCount = Infinity;
   minRabbitCount = Infinity;
+  currentEpoch = 1;
   foxArchives: GenomeArchiveSnapshot[] = [];
   rabbitArchives: GenomeArchiveSnapshot[] = [];
 
@@ -150,6 +151,7 @@ export class World {
     this.rabbitArchives = [];
     this.minFoxCount = this.config.initialFoxes;
     this.minRabbitCount = this.config.initialRabbits;
+    this.currentEpoch = 1;
     this.extinction = {
       foxExtinctionTick: null,
       rabbitExtinctionTick: null,
@@ -346,13 +348,23 @@ export class World {
     // 6. Foxes attempt predation on rabbits in catch radius
     this.resolvePredation();
 
-    // 7. Steady-state GA reproduction
-    if (this.config.reproductionEnabled) {
+    // 7. Steady-state GA reproduction (disabled during generational epochs)
+    if (this.config.reproductionEnabled && this.config.gaMode === 'steadyState') {
       this.resolveReproduction();
     }
 
     // 8. Cull dead animals (energy <= 0 or age > maxAge) and record death fade events
     this.cullDeadAnimals();
+
+    // 8b. Classic generational GA epoch boundary (evaluate -> elitism -> select -> crossover -> mutate -> replace)
+    if (
+      this.config.reproductionEnabled &&
+      this.config.gaMode === 'generational' &&
+      this.config.epochTicks > 0 &&
+      this.tick % this.config.epochTicks === 0
+    ) {
+      this.runGenerationalEpoch();
+    }
 
     // 9. Keep spatial hashes synced for UI picking and next tick
     this.rebuildAnimalGrids();
@@ -601,6 +613,123 @@ export class World {
     for (let i = 0; i < this.newborns.length; i++) {
       this.animals.push(this.newborns[i]);
     }
+  }
+
+  /**
+   * Classic Generational Genetic Algorithm epoch transition.
+   *
+   * Course-syllabus pseudocode:
+   *   1. INITIALIZE: population P(0) of fixed size N (done in World.init)
+   *   2. EVALUATE:   run ecological epoch for `epochTicks` ticks; compute fitness(i) for every survivor i in P(t)
+   *   3. EXTINCTION: if |survivors| < 2, species is extinct and cannot repopulate
+   *   4. ELITISM:    sort survivors by fitness desc (tie-break id asc); copy top `elitismCount` (2) genomes verbatim
+   *   5. SELECT:     while |P(t+1)| < N, select parentA and parentB via tournament(k) or roulette
+   *   6. CROSSOVER:  apply uniformCrossover(parentA, parentB) if crossoverEnabled, else clone one parent
+   *   7. MUTATE:     apply gaussianMutation(child, mutationRate, mutationSigma) and clamp to bounds
+   *   8. REPLACE:    replace P(t) with P(t+1) at fresh random positions and restore berry bushes for epoch t+1
+   */
+  protected runGenerationalEpoch(): void {
+    const cfg = this.config;
+    const nextGen = this.currentEpoch + 1;
+    const nextAnimals: Animal[] = [];
+
+    const buildNextGeneration = (species: Species, targetCount: number): void => {
+      const survivors: { animal: Animal; fitness: number }[] = [];
+      for (let i = 0; i < this.animals.length; i++) {
+        const a = this.animals[i];
+        if (a.species === species && a.energy > 0) {
+          survivors.push({ animal: a, fitness: computeFitness(a, cfg) });
+        }
+      }
+
+      // Fewer than 2 survivors => species is extinct
+      if (survivors.length < 2 || targetCount <= 0) {
+        if (species === 'fox' && this.extinction.foxExtinctionTick === null) {
+          this.extinction.foxExtinctionTick = this.tick;
+        } else if (species === 'rabbit' && this.extinction.rabbitExtinctionTick === null) {
+          this.extinction.rabbitExtinctionTick = this.tick;
+        }
+        return;
+      }
+
+      // Sort by fitness descending, deterministic tie-break by id ascending
+      survivors.sort((a, b) => {
+        if (b.fitness !== a.fitness) return b.fitness - a.fitness;
+        return a.animal.id - b.animal.id;
+      });
+
+      const spCfg = getSpeciesConfig(cfg, species);
+      const pool = species === 'fox' ? this.initialFoxPool : this.initialRabbitPool;
+      const survivorAnimals = survivors.map((s) => s.animal);
+      const fitnessMap = new Map<number, number>();
+      for (const s of survivors) fitnessMap.set(s.animal.id, s.fitness);
+      const getFitness = (a: Animal) => fitnessMap.get(a.id) ?? 0;
+
+      // Step 4: Elitism (copy top elitismCount genomes verbatim when evolving)
+      const elites = spCfg.evolutionMode === 'frozen'
+        ? 0
+        : Math.min(Math.max(0, cfg.elitismCount), survivors.length, targetCount);
+
+      for (let e = 0; e < elites; e++) {
+        const elite = survivors[e].animal;
+        nextAnimals.push(
+          this.createAnimal(species, cloneGenome(elite.genome), {
+            generation: nextGen,
+            parentIds: [elite.id, null],
+          }),
+        );
+      }
+
+      // Steps 5-7: Fill remaining slots via selection + crossover + mutation
+      for (let i = elites; i < targetCount; i++) {
+        let childGenome: Genome;
+        let parentIds: [number | null, number | null];
+
+        if (spCfg.evolutionMode === 'frozen') {
+          childGenome = cloneGenome(this.rng.pick(pool));
+          parentIds = [null, null];
+        } else {
+          const parentA =
+            cfg.selectionOperator === 'tournament'
+              ? tournamentSelect(survivorAnimals, getFitness, cfg.tournamentSize, this.rng)
+              : rouletteSelect(survivorAnimals, getFitness, this.rng);
+          const parentB =
+            cfg.selectionOperator === 'tournament'
+              ? tournamentSelect(survivorAnimals, getFitness, cfg.tournamentSize, this.rng)
+              : rouletteSelect(survivorAnimals, getFitness, this.rng);
+
+          const base = cfg.crossoverEnabled
+            ? uniformCrossover(parentA.genome, parentB.genome, this.rng)
+            : cloneGenome(this.rng.chance(0.5) ? parentA.genome : parentB.genome);
+          childGenome = gaussianMutation(base, species, cfg, this.rng);
+          parentIds = [parentA.id, parentB.id];
+        }
+
+        nextAnimals.push(
+          this.createAnimal(species, childGenome, {
+            generation: nextGen,
+            parentIds,
+          }),
+        );
+      }
+
+      if (species === 'fox') {
+        this.stats.totalFoxBirths += targetCount;
+      } else {
+        this.stats.totalRabbitBirths += targetCount;
+      }
+    };
+
+    buildNextGeneration('rabbit', cfg.initialRabbits);
+    buildNextGeneration('fox', cfg.initialFoxes);
+
+    // Step 8: Replace population and replenish berry bushes for the new epoch
+    this.animals = nextAnimals;
+    for (let i = 0; i < this.berries.length; i++) {
+      this.berries[i].available = true;
+      this.berries[i].regrowTimer = 0;
+    }
+    this.currentEpoch = nextGen;
   }
 
   protected cullDeadAnimals(): void {

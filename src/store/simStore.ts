@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   DEFAULT_CONFIG,
   EvolutionMode,
+  GaMode,
   GeneName,
   SelectionOperator,
   SimConfig,
@@ -90,6 +91,7 @@ interface SimState {
   setSpeed: (speed: SpeedMultiplier) => void;
 
   // Live GA & mode controls
+  setGaMode: (mode: GaMode) => void;
   setSelectionOperator: (op: SelectionOperator) => void;
   setMutationRate: (rate: number) => void;
   setMutationSigma: (sigma: number) => void;
@@ -176,6 +178,14 @@ export const useSimStore = create<SimState>((set, get) => ({
   },
 
   setSpeed: (speed) => set({ speed }),
+
+  setGaMode: (mode) => {
+    const { world, config } = get();
+    const nextConfig = cloneConfig(config);
+    nextConfig.gaMode = mode;
+    world.config.gaMode = mode;
+    set((s) => ({ config: nextConfig, uiVersion: s.uiVersion + 1 }));
+  },
 
   setSelectionOperator: (op) => {
     const { world, config } = get();

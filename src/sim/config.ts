@@ -1,6 +1,7 @@
 export type Species = 'fox' | 'rabbit';
 export type SelectionOperator = 'tournament' | 'roulette';
 export type EvolutionMode = 'evolving' | 'frozen';
+export type GaMode = 'steadyState' | 'generational';
 
 export const GENE_NAMES = [
   'speed',
@@ -86,6 +87,11 @@ export interface SimConfig {
   foxLeadMaxTicks: number;
 
   // Genetic Algorithm parameters
+  gaMode: GaMode;
+  /** Number of ticks per epoch in generational GA mode. */
+  epochTicks: number;
+  /** Number of top individuals copied unchanged into the next epoch in generational GA mode. */
+  elitismCount: number;
   selectionOperator: SelectionOperator;
   tournamentSize: number;
   mutationRate: number;
@@ -144,6 +150,9 @@ export const DEFAULT_CONFIG: SimConfig = {
   wanderJitter: 0.25,
   foxLeadMaxTicks: 18,
 
+  gaMode: 'steadyState',
+  epochTicks: 1500,
+  elitismCount: 2,
   selectionOperator: 'tournament',
   tournamentSize: 3,
   mutationRate: 0.12,

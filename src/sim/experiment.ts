@@ -324,7 +324,7 @@ export function buildExperimentConditions(experimentId: ExperimentId): Experimen
     ];
   }
 
-  // Experiment C: Steady-state vs Generational (completed in M10.5)
+  // Experiment C: Steady-state vs Generational (n = 50, tournament k = 3)
   return [
     {
       id: 'C1_steady_state',
@@ -333,6 +333,7 @@ export function buildExperimentConditions(experimentId: ExperimentId): Experimen
       color: '#38bdf8',
       apply: (base) => {
         const cfg = cloneConfig(base);
+        cfg.gaMode = 'steadyState';
         cfg.selectionOperator = 'tournament';
         cfg.tournamentSize = 3;
         cfg.fox.evolutionMode = 'evolving';
@@ -342,11 +343,14 @@ export function buildExperimentConditions(experimentId: ExperimentId): Experimen
     },
     {
       id: 'C2_generational',
-      label: 'C2: Generational GA',
+      label: 'C2: Generational GA (1500-tick epochs, elitism=2)',
       shortLabel: 'Generational',
       color: '#f97316',
       apply: (base) => {
         const cfg = cloneConfig(base);
+        cfg.gaMode = 'generational';
+        cfg.epochTicks = 1500;
+        cfg.elitismCount = 2;
         cfg.selectionOperator = 'tournament';
         cfg.tournamentSize = 3;
         cfg.fox.evolutionMode = 'evolving';

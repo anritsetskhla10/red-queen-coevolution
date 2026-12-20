@@ -30,6 +30,7 @@ export function ControlPanel() {
   const setSeed = useSimStore((s) => s.setSeed);
   const randomizeSeed = useSimStore((s) => s.randomizeSeed);
   const setSpeed = useSimStore((s) => s.setSpeed);
+  const setGaMode = useSimStore((s) => s.setGaMode);
   const setSelectionOperator = useSimStore((s) => s.setSelectionOperator);
   const setMutationRate = useSimStore((s) => s.setMutationRate);
   const setMutationSigma = useSimStore((s) => s.setMutationSigma);
@@ -150,6 +151,26 @@ export function ControlPanel() {
       {/* Live GA Controls */}
       <section className="panel-card">
         <h2 className="panel-card-title">{en.sectionGa}</h2>
+
+        <div className="slider-group">
+          <span className="field-label">GA Mode</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={config.gaMode === 'steadyState' ? 'active' : ''}
+              onClick={() => setGaMode('steadyState')}
+            >
+              Steady-State
+            </button>
+            <button
+              type="button"
+              className={config.gaMode === 'generational' ? 'active' : ''}
+              onClick={() => setGaMode('generational')}
+            >
+              Generational
+            </button>
+          </div>
+        </div>
 
         <div className="slider-group">
           <span className="field-label">{en.selectionOperatorLabel}</span>
