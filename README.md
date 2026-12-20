@@ -1,6 +1,6 @@
 # Red Queen Effect: Co-evolution as Automatic Game-AI Balancing
 
-A 100% client-side scientific predator–prey co-evolution simulator built with **TypeScript, React 18, HTML5 Canvas 2D, uPlot, Zustand, and Web Workers**. Designed as both a live university Genetic Algorithms course demo and a portfolio-grade simulation workbench.
+A 100% client-side scientific predator–prey co-evolution simulator (**Red Fox → Rabbit → Berry Bushes**) built with **TypeScript, React 18, HTML5 Canvas 2D, uPlot, Zustand, and Web Workers**, localized in **Georgian (default)** and **English**.
 
 > *"Now, here, you see, it takes all the running you can do, to keep in the same place."* — Lewis Carroll, *Through the Looking-Glass*
 
@@ -9,43 +9,46 @@ A 100% client-side scientific predator–prey co-evolution simulator built with 
 
 ---
 
-## Why the Red Queen Matters for Game-AI Balancing
+## Scientific Story & Honest Findings
 
-Hand-tuning multi-agent game ecosystems is notoriously brittle: buff predators slightly and prey go extinct; buff prey and predators starve. In nature, the **Red Queen Effect** solves this automatically through **antagonistic co-evolution**: as red foxes adapt to hunt more effectively, rabbits continuously adapt to evade, keeping both populations locked in dynamic, oscillating balance without a central designer.
+Hand-tuning multi-agent game ecosystems is notoriously brittle. This workbench tests whether antagonistic co-evolution automatically balances predator and prey populations, and evaluates both steady-state and classic generational genetic algorithms on a strict **train/test seed split** (`TUNING_SEEDS = 1..30`, `EVAL_SEEDS = 10001..10050`, `n = 50`).
 
-This simulator lets you observe that mechanism in real time—and break it on command—by demonstrating two core experimental claims:
-1. **Co-evolution vs One-Sided Evolution:** Mutual adaptation sustains adaptive coexistence, whereas freezing one species' genome distribution destabilizes predation dynamics (predator over-exploitation when prey are frozen).
-2. **Selection Operators Matter:** Rank-based **Tournament (`k = 3`)** selection and fitness-proportional **Roulette Wheel** selection produce measurably different extinction rates, coexistence durations, and genetic diversity outcomes on identical paired seeds.
+Key verified findings on the held-out `n = 50` evaluation seeds (see [`RESULTS.md`](RESULTS.md) and [`RESULTS.ka.md`](RESULTS.ka.md) for full tables, Holm–Bonferroni adjusted p-values, and verdicts):
+1. **CIAO Cross-Generation Arena (Supported):** Across held-out surviving runs, evolved foxes catch far more ancestral rabbits (`+0.013` to `+0.025` catches/fox per 1k ticks) while evolved rabbits evade ancestral foxes better (`−0.007` to `−0.030`), returning contemporary matchups near equilibrium.
+2. **Co-evolution vs Static Bots (Partially Supported / Asymmetric):** Weak random frozen predators (A3) artificially stabilize the ecosystem (94% coexistence) because they never exert strong predation pressure. Replacing them with **pre-evolved static fox bots** (A4) collapses median coexistence from `20,000` to `3,372` ticks ($p_{\text{adj}} = 0.0001$), demonstrating why static optimized bots overwhelm unadapted populations.
+3. **Tournament vs Roulette (Not Supported at `n = 50`):** In this spatial steady-state ecosystem, ecological viability selection dominates local mate selection; no Tournament (`k = 2, 3, 5`) vs Roulette difference reaches significance after Holm–Bonferroni correction ($p_{\text{adj}} \ge 0.108$).
+4. **Steady-State vs Generational GA (Supported on dynamics):** Classic generational epochs (`1,500` ticks, elitism = 2) significantly reduce predator volatility (Fox CV `0.045` vs `0.470`, $p < 0.0001$) and tighten coexistence duration ($p = 0.0279$), at the cost of slower predator adaptation.
 
 ---
 
 ## Key Features
 
-- **Pure, Deterministic Simulation Engine (`src/sim/`):** Zero DOM/React imports; seeded `mulberry32` PRNG + Box–Muller Gaussian sampling guarantee bit-for-bit identical runs on the main thread, Web Worker, and Node CLI.
-- **Spatial Hash Toroidal World:** `1600 × 1000` wrap-around ecosystem with an O(1)-average toroidal spatial hash grid (no O(n²) neighbor loops).
-- **Procedural 2D Canvas Renderer:** High-contrast top-down animated red foxes (russet coat, white-tipped swaying bushy tail, black-tipped pointed ears, 4 animated dark-socked paws), snow-white bounding rabbits with pink-lined ears, clearly distinguishable ripe vs depleted berry bushes, hunt/flee visual cues, predation bursts, forage sparkles, energy bars, hover tooltips, smooth zoom/pan, vision cones, selection trails, and camera follow at 60 FPS.
-- **Live Telemetry & Inspection:**
-  - Real-time **uPlot** Lotka–Volterra population chart + **Phase-Space Trajectory** plot (Rabbits vs Foxes).
-  - **Trait Evolution Chart** showing per-gene **mean ± 1σ bands** for both species.
-  - **Genome Inspector** displaying fitness, lineage, energy bar, and all 7 genes positioned against the live species mean.
-  - **One-Click Demo Presets** (`Default`, `One-Sided Collapse`, `Roulette Collapse`) and **CSV / JSON export**.
-- **Headless Web Worker Experiments Panel:** Runs paired-seed batch studies (default 20 seeds × 20,000 ticks) off the main thread with live throughput (`ticks/sec`), cancellation, box-and-whisker plots, overlaid median population curves, two-sided tie-corrected **Mann–Whitney U tests**, and JSON/CSV export.
-- **i18n Ready:** All UI strings live in `src/i18n/en.ts` so additional locales (e.g. Georgian `ka.ts`) can be dropped in cleanly.
+- **Pure, Deterministic Simulation Engine (`src/sim/`):** Zero DOM/React imports; seeded `mulberry32` PRNG + Box–Muller Gaussian sampling guarantee bit-for-bit reproducibility across main thread, Web Worker, and CLI.
+- **Two GA Modes:** Continuous **Steady-State GA** and classic **Generational GA** (fixed epochs + top-2 elitism).
+- **High-Contrast Procedural 2D Renderer:** Animated red foxes (russet coat, white-tipped swaying bushy tail, black-tipped ears, 4 dark-socked paws), ivory-white bounding rabbits, distinct ripe vs regrowing berry bushes, hunt/flee cues, hover tooltips, energy bars, zoom/pan, and camera follow.
+- **Live GA View Event Log:** Zero-overhead event stream (allocates nothing when hidden) showing color-coded `selection`, `crossover` (7-gene parent bit strip), `mutation`, `birth`, and `death` events, plus **Pause on next selection** for live classroom explanations.
+- **Full Georgian & English Localization:** Defaults to Georgian (`ქართ`) using locally bundled `@fontsource/noto-sans-georgian` (no CDN) with a `ქართ / ENG` switcher persisted in `localStorage`.
+- **Headless Web Worker Experiments & CIAO Heatmap:** Paired-seed Experiments A (A1–A5), B (`k = 2, 3, 5` + Roulette gradient), and C (Steady-State vs Generational) with Fisher's exact test, Mann–Whitney U, Holm–Bonferroni correction, box plots, median curves, CIAO cross-generation heatmap, and CSV/JSON export.
 
 ---
 
-## Mapping to Genetic Algorithms Course Concepts
+## Course Syllabus → Code Mapping
 
-| GA Course Concept | Implementation in This Simulator |
+| Genetic Algorithms Syllabus Topic | Implementation File & Function |
 |---|---|
-| **Chromosome / Genotype** | Continuous 7-gene real-valued vector (`speed`, `visionRadius`, `size`, `fleeWeight`, `foodWeight`, `mateWeight`, `wanderWeight`) with species-specific bounds (`src/sim/genome.ts`). |
-| **Multi-Objective Trade-Off** | Every physical trait carries an energy penalty: `cost = baseMetabolism·size + kMove·size·|v|² + kVision·visionRadius`, while effective max speed scales as `speed / √size`. Realistic optima emerge in the interior of gene ranges rather than at the boundaries. |
-| **Steady-State GA** | No synchronized global generations: individuals continuously compete, survive, reproduce when energy ≥ threshold and cooldown expires, and die from starvation or old age (`src/sim/world.ts`). |
-| **Fitness Function** | `fitness = α·(energy/capacity) + β·(age/maxAge) + γ·offspringCount` (defaults `0.5 / 0.2 / 0.3`), evaluated locally during mate selection and displayed in the Genome Inspector. |
-| **Selection Operators** | **Tournament (`k = 3`)** (scale-invariant rank pressure among nearby mates) vs **Roulette Wheel** (fitness-proportional with positive shift `f − min + ε` when needed) (`src/sim/operators.ts`). |
-| **Crossover & Mutation** | **Uniform crossover** (50/50 per gene, toggleable live) + **Gaussian mutation** (`p = mutationRate`, `σ = mutationSigma · geneRange`, clamped to bounds) with asexual clone+mutation fallback when isolated. |
-| **Control Condition (`Frozen`)** | Offspring sample directly from the species' initial founder genome pool with no crossover or mutation, isolating one-sided evolutionary dynamics. |
-| **Diversity Metric** | Mean normalized standard deviation across all 7 genes: $\frac{1}{7}\sum_{g}\frac{\sigma_g}{\max_g - \min_g}$. |
+| **Real-Valued Chromosome & Phenotype Mapping** | `src/sim/genome.ts` (`Genome`, `randomGenome`, `clampGenome`, `normalizeGene`) |
+| **Multi-Objective Trade-Offs / Energy Fitness Landscape** | `src/sim/world.ts` (`World.step` energy cost `baseMetabolism·size + kMove·size·\|v\|² + kVision·visionRadius`, effective speed `speed / √size`) |
+| **Fitness Evaluation** | `src/sim/operators.ts` (`computeFitness`: `α·energy/cap + β·age/maxAge + γ·offspringCount`) |
+| **Tournament Selection (`k = 2, 3, 5`)** | `src/sim/operators.ts` (`tournamentSelect`) |
+| **Fitness-Proportional Roulette Selection** | `src/sim/operators.ts` (`rouletteSelect`, positive fitness shift) |
+| **Uniform Crossover** | `src/sim/operators.ts` (`uniformCrossover` with optional zero-overhead bit-strip tracing) |
+| **Gaussian Mutation & Boundary Clamping** | `src/sim/operators.ts` (`gaussianMutation`) |
+| **Steady-State GA (Continuous Replacement)** | `src/sim/world.ts` (`World.resolveReproduction`, asexual fallback) |
+| **Classic Generational GA & Elitism** | `src/sim/world.ts` (`World.runGenerationalEpoch` — full initialize→evaluate→select→crossover→mutate→replace loop + top-2 elitism) |
+| **Co-evolution & CIAO Arms-Race Evaluation** | `src/sim/ciao.ts` (`captureTopArchive`, `runCiaoArena`, `computeCiaoMatrix`) & `src/ui/CiaoHeatmap.tsx` |
+| **Diversity & Ecological Telemetry** | `src/sim/metrics.ts` (`computeSpeciesMetrics`, `computeCV`, `linearRegressionSlope`, `computeEcologicalSummary`) |
+| **Statistical Hypothesis Testing & Train/Test Discipline** | `src/sim/experiment.ts` (`TUNING_SEEDS`, `EVAL_SEEDS`, `assertTuningSeedsOnly`, `mannWhitneyU`, `fishersExactTest`, `holmBonferroni`) |
+| **Live GA Transparency (Classroom Demo)** | `src/sim/gaEvents.ts` & `src/ui/GaViewPanel.tsx` |
 
 ---
 
@@ -53,41 +56,37 @@ This simulator lets you observe that mechanism in real time—and break it on co
 
 ```mermaid
 flowchart TD
-    UI["React UI Panels (Controls, Charts, Inspector, Experiments)"] --> Store["Zustand Store (src/store/simStore.ts)"]
+    UI["React UI Panels (Controls, Charts, Inspector, GA View, Experiments)"] --> Store["Zustand Store (src/store/simStore.ts)"]
+    I18n["i18n (ka.ts default / en.ts)"] --> UI
     Store --> Canvas["WorldCanvas + WorldRenderer (src/render/)"]
     Store --> SimMain["World Engine (src/sim/world.ts)"]
     Canvas --> SimMain
     UI --> Worker["Experiment Web Worker (src/worker/experiment.worker.ts)"]
-    Worker --> ExpEngine["Batch Experiment Runner (src/sim/experiment.ts)"]
+    Worker --> ExpEngine["Batch Experiment & Stats Runner (src/sim/experiment.ts)"]
     ExpEngine --> SimWorker["World Engine (pure TypeScript, zero DOM)"]
-    CLI["Node CLI Scripts (scripts/tune.ts, scripts/run-experiments.ts)"] --> ExpEngine
-    SimMain --> Core["rng.ts / config.ts / genome.ts / operators.ts / spatialHash.ts / behavior.ts / metrics.ts"]
-    SimWorker --> Core
+    ExpEngine --> Pools["Pre-Evolved Tuning Pools (src/sim/data/*.json)"]
+    UI --> CIAO["CIAO Cross-Generation Arena (src/sim/ciao.ts)"]
+    CLI["Node CLI (scripts/tune.ts, build-evolved-pool.ts, run-experiments.ts)"] --> ExpEngine
 ```
 
 ---
 
 ## Getting Started
 
-### Prerequisites
-- Node.js 20+ and npm 10+
-
-### Commands
-
 ```bash
 # Install dependencies
 npm install
 
-# Start development server
+# Start development server (opens in Georgian by default; switchable to ENG)
 npm run dev
 
-# Run unit & simulation determinism tests (Vitest)
+# Run unit, determinism, elitism, CIAO, i18n, and seed-guard tests
 npm test
 
 # Lint codebase (ESLint + strict TypeScript)
 npm run lint
 
-# Type-check and build production bundle
+# Build production bundle
 npm run build
 
 # Preview production build locally
@@ -98,20 +97,23 @@ npm run preview
 
 ## Reproducing the Experiments
 
-### Option 1: Directly in the Browser
-1. Open the app (`npm run dev` or deployed GitHub Pages site).
-2. Switch to the **Experiments** tab in the right sidebar.
-3. Select **Exp A: Co-evolution vs One-Sided** (optionally check *Include A3*) or **Exp B: Tournament vs Roulette**, keep `Seeds = 20`, `Base Seed = 1001`, `Tick Limit = 20000`, and click **Run Experiment**.
-4. Inspect the summary table, Mann–Whitney U tests, box plots, and overlaid median curves, or export JSON/CSV.
+### Option 1: In-Browser (Web Worker)
+1. Open the **ექსპერიმენტი / Experiments** tab.
+2. Choose **Exp A**, **Exp B**, or **Exp C** (defaults to `EVAL_SEEDS`: `Base Seed = 10001`, `Seeds = 50`, `Tick Limit = 20000`).
+3. Click **Run Experiment** and inspect the Holm-adjusted hypothesis tests, box plots, selection-pressure gradient chart, and median curves, or export CSV/JSON.
+4. During a live run (after ≥ 2,000 ticks), click **Run CIAO** to generate the cross-generation heatmap.
 
 ### Option 2: Headless CLI (Exact Same Engine)
 
 ```bash
-# Run full 20-seed Experiment A (A1, A2, A3) and Experiment B (B1, B2)
-npx tsx scripts/run-experiments.ts
-
-# Run the 10-seed M4 ecosystem calibration benchmark
+# 1. Calibrate on TUNING_SEEDS (1..30 only; guarded against EVAL_SEEDS)
 npx tsx scripts/tune.ts
+
+# 2. Regenerate pre-evolved A4/A5 pools from TUNING_SEEDS (1..30)
+npx tsx scripts/build-evolved-pool.ts
+
+# 3. Run full 50-seed held-out evaluation (10001..10050) + CIAO + reproducibility check
+npx tsx scripts/run-experiments.ts
 ```
 
-Detailed experimental tables and interpretations are recorded in [`RESULTS.md`](RESULTS.md), and all parameter tuning rationale and engineering choices are documented in [`DECISIONS.md`](DECISIONS.md).
+Full results and verdicts are documented in [`RESULTS.md`](RESULTS.md) (English) and [`RESULTS.ka.md`](RESULTS.ka.md) (Georgian); all design and tuning decisions are logged in [`DECISIONS.md`](DECISIONS.md).
