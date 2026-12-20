@@ -716,6 +716,16 @@ select {
   border-radius: 6px;
 }
 
+.ciao-canvas {
+  width: 100%;
+  height: 220px;
+  display: block;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  cursor: crosshair;
+}
+
 .stat-test-row {
   font-family: var(--mono);
   font-size: 11px;

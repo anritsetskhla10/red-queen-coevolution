@@ -1,4 +1,5 @@
 import { SteeringContext, SteeringOutput, computeSteering } from './behavior';
+import { GenomeArchiveSnapshot, captureTopArchive } from './ciao';
 import { SimConfig, Species, cloneConfig, getSpeciesConfig } from './config';
 import { Animal, BehaviorState, BerryBush, DeathEvent, ForageEvent } from './entities';
 import { Genome, clamp, cloneGenome, randomGenome } from './genome';
@@ -28,6 +29,21 @@ export interface WorldStats {
   asexualBirths: number;
   predationEvents: number;
   berriesEaten: number;
+}
+
+export interface WorldOptions {
+  /** Custom pre-evolved genome pools used when a species is in 'frozen' mode (A4/A5). */
+  customFrozenPools?: {
+    fox?: readonly Genome[];
+    rabbit?: readonly Genome[];
+  };
+  /** Exact initial genomes assigned to spawned individuals (used by CIAO arenas). */
+  fixedInitialGenomes?: {
+    fox?: readonly Genome[];
+    rabbit?: readonly Genome[];
+  };
+  /** Tick interval for CIAO genome archiving (0 disables archiving). */
+  archiveInterval?: number;
 }
 
 export class World {
@@ -63,8 +79,14 @@ export class World {
     rabbitExtinctionTick: null,
   };
 
+  minFoxCount = Infinity;
+  minRabbitCount = Infinity;
+  foxArchives: GenomeArchiveSnapshot[] = [];
+  rabbitArchives: GenomeArchiveSnapshot[] = [];
+
   protected initialFoxPool: Genome[] = [];
   protected initialRabbitPool: Genome[] = [];
+  protected readonly options: WorldOptions;
   protected nextEntityId = 1;
 
   private readonly scratchAnimals: Animal[] = [];
@@ -84,9 +106,10 @@ export class World {
   private steeringSpeeds: Float64Array = new Float64Array(256);
   private steeringStates: BehaviorState[] = new Array<BehaviorState>(256).fill('wander');
 
-  constructor(config: SimConfig, seed: number) {
+  constructor(config: SimConfig, seed: number, options: WorldOptions = {}) {
     this.config = cloneConfig(config);
     this.seed = seed >>> 0;
+    this.options = options;
     this.rng = new SeededRng(this.seed);
 
     const cellSize = Math.max(
@@ -123,6 +146,10 @@ export class World {
     this.initialFoxPool = [];
     this.initialRabbitPool = [];
     this.metrics = [];
+    this.foxArchives = [];
+    this.rabbitArchives = [];
+    this.minFoxCount = this.config.initialFoxes;
+    this.minRabbitCount = this.config.initialRabbits;
     this.extinction = {
       foxExtinctionTick: null,
       rabbitExtinctionTick: null,
@@ -153,24 +180,51 @@ export class World {
       });
     }
 
+    const customRabbitFrozen = this.options.customFrozenPools?.rabbit;
+    const fixedRabbits = this.options.fixedInitialGenomes?.rabbit;
     // Spawn initial rabbits
     for (let i = 0; i < this.config.initialRabbits; i++) {
-      const genome = randomGenome('rabbit', this.rng, this.config);
+      const genome =
+        fixedRabbits && fixedRabbits.length > 0
+          ? cloneGenome(fixedRabbits[i % fixedRabbits.length])
+          : customRabbitFrozen &&
+              customRabbitFrozen.length > 0 &&
+              this.config.rabbit.evolutionMode === 'frozen'
+            ? cloneGenome(this.rng.pick(customRabbitFrozen))
+            : randomGenome('rabbit', this.rng, this.config);
       this.initialRabbitPool.push(cloneGenome(genome));
       this.animals.push(this.createAnimal('rabbit', genome));
     }
+    if (customRabbitFrozen && customRabbitFrozen.length > 0) {
+      this.initialRabbitPool = customRabbitFrozen.map((g) => cloneGenome(g));
+    }
 
+    const customFoxFrozen = this.options.customFrozenPools?.fox;
+    const fixedFoxes = this.options.fixedInitialGenomes?.fox;
     // Spawn initial foxes
     for (let i = 0; i < this.config.initialFoxes; i++) {
-      const genome = randomGenome('fox', this.rng, this.config);
+      const genome =
+        fixedFoxes && fixedFoxes.length > 0
+          ? cloneGenome(fixedFoxes[i % fixedFoxes.length])
+          : customFoxFrozen &&
+              customFoxFrozen.length > 0 &&
+              this.config.fox.evolutionMode === 'frozen'
+            ? cloneGenome(this.rng.pick(customFoxFrozen))
+            : randomGenome('fox', this.rng, this.config);
       this.initialFoxPool.push(cloneGenome(genome));
       this.animals.push(this.createAnimal('fox', genome));
+    }
+    if (customFoxFrozen && customFoxFrozen.length > 0) {
+      this.initialFoxPool = customFoxFrozen.map((g) => cloneGenome(g));
     }
 
     this.berryGrid.rebuild(this.berries);
     this.rebuildAnimalGrids();
     this.checkExtinction();
-    this.recordMetricsSample();
+    if (this.config.metricsInterval > 0) {
+      this.recordMetricsSample();
+    }
+    this.maybeCaptureArchives();
   }
 
   protected createAnimal(
@@ -303,11 +357,21 @@ export class World {
     // 9. Keep spatial hashes synced for UI picking and next tick
     this.rebuildAnimalGrids();
 
-    // 10. Track extinction and periodic metrics samples
+    // 10. Track extinction, periodic metrics samples, and CIAO archives
     this.checkExtinction();
     if (this.config.metricsInterval > 0 && this.tick % this.config.metricsInterval === 0) {
       this.recordMetricsSample();
     }
+    this.maybeCaptureArchives();
+  }
+
+  protected maybeCaptureArchives(): void {
+    const interval = this.options.archiveInterval ?? 0;
+    if (interval <= 0 || this.tick % interval !== 0) return;
+    const foxSnap = captureTopArchive(this.animals, 'fox', this.config, this.tick);
+    if (foxSnap) this.foxArchives.push(foxSnap);
+    const rabbitSnap = captureTopArchive(this.animals, 'rabbit', this.config, this.tick);
+    if (rabbitSnap) this.rabbitArchives.push(rabbitSnap);
   }
 
   protected resolveBerryEating(): void {
@@ -602,6 +666,8 @@ export class World {
         rabbitCount++;
       }
     }
+    if (foxCount < this.minFoxCount) this.minFoxCount = foxCount;
+    if (rabbitCount < this.minRabbitCount) this.minRabbitCount = rabbitCount;
     if (foxCount === 0 && this.extinction.foxExtinctionTick === null) {
       this.extinction.foxExtinctionTick = this.tick;
     }

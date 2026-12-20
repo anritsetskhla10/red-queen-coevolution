@@ -383,8 +383,8 @@ export function runSingleConditionSeed(
 
   const finalSample = world.recordMetricsSample();
   const live = world.getSpeciesCounts();
-  const finalFoxDiv = finalSample.fox.diversityIndex;
-  const finalRabbitDiv = finalSample.rabbit.diversityIndex;
+  const finalFoxDiv = finalSample.fox.diversityIndex ?? 0;
+  const finalRabbitDiv = finalSample.rabbit.diversityIndex ?? 0;
 
   return {
     conditionId,
