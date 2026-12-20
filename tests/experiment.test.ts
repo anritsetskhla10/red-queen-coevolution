@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/sim/config';
 import {
+  EVAL_SEEDS,
+  TUNING_SEEDS,
+  assertTuningSeedsOnly,
   computeQuartiles,
   experimentResultsToCsv,
   mannWhitneyU,
   runExperimentBatch,
 } from '../src/sim/experiment';
+
+describe('M10.1: Train/eval seed split guard', () => {
+  it('defines disjoint tuning (1..30) and evaluation (10001..10050) seed sets', () => {
+    expect(TUNING_SEEDS.length).toBe(30);
+    expect(TUNING_SEEDS[0]).toBe(1);
+    expect(TUNING_SEEDS[29]).toBe(30);
+    expect(EVAL_SEEDS.length).toBe(50);
+    expect(EVAL_SEEDS[0]).toBe(10001);
+    expect(EVAL_SEEDS[49]).toBe(10050);
+
+    expect(() => assertTuningSeedsOnly(TUNING_SEEDS)).not.toThrow();
+    expect(() => assertTuningSeedsOnly([1, 2, EVAL_SEEDS[0]])).toThrow(/EVAL_SEEDS/);
+    expect(() => assertTuningSeedsOnly([10050])).toThrow(/EVAL_SEEDS/);
+  });
+});
 
 describe('M7: Statistical utilities and experiment reproducibility', () => {
   it('computes accurate quartiles and IQR', () => {

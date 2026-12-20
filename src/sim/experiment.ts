@@ -1,7 +1,29 @@
 import { SimConfig, cloneConfig } from './config';
 import { World } from './world';
 
-export type ExperimentId = 'experimentA' | 'experimentB';
+/** Fixed tuning seed split (1..30). May be used for parameter calibration and pre-evolved pools. */
+export const TUNING_SEEDS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
+
+/** Held-out evaluation seed split (10001..10050, n = 50). NEVER use for parameter tuning. */
+export const EVAL_SEEDS: readonly number[] = Array.from({ length: 50 }, (_, i) => 10001 + i);
+
+const EVAL_SEED_SET: ReadonlySet<number> = new Set(EVAL_SEEDS);
+
+/**
+ * Throws an error if any evaluation seed is passed into a tuning workflow.
+ * Prevents train/test leakage during parameter calibration.
+ */
+export function assertTuningSeedsOnly(seeds: readonly number[]): void {
+  for (const seed of seeds) {
+    if (EVAL_SEED_SET.has(seed)) {
+      throw new Error(
+        `Seed ${seed} belongs to held-out EVAL_SEEDS (10001..10050) and is forbidden in tuning scripts.`,
+      );
+    }
+  }
+}
+
+export type ExperimentId = 'experimentA' | 'experimentB' | 'experimentC';
 
 export interface ExperimentConditionSpec {
   id: string;

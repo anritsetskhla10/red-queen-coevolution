@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG, SimConfig, cloneConfig } from '../src/sim/config';
+import { TUNING_SEEDS, assertTuningSeedsOnly } from '../src/sim/experiment';
 import { MetricsSample } from '../src/sim/metrics';
 import { World } from '../src/sim/world';
 
@@ -195,7 +196,12 @@ function summarize(name: string, results: RunResult[], maxTicks: number): void {
   }
 }
 
-const SEEDS = [101, 202, 303, 404, 505, 606, 707, 808, 909, 1010];
+const cliSeeds = process.argv
+  .slice(2)
+  .map((s) => Number(s))
+  .filter((n) => Number.isFinite(n));
+const SEEDS: readonly number[] = cliSeeds.length > 0 ? cliSeeds : TUNING_SEEDS;
+assertTuningSeedsOnly(SEEDS);
 const MAX_TICKS = 20_000;
 
 const t0 = performance.now();
@@ -207,7 +213,7 @@ const a1Res = SEEDS.map((s) => {
   totalTicks += r.ticksExecuted;
   return r;
 });
-summarize('A1: Co-evolution (Both Evolving, Tournament)', a1Res, MAX_TICKS);
+summarize('A1: Co-evolution (Both Evolving, Tournament) [TUNING SEEDS]', a1Res, MAX_TICKS);
 
 const a2Cfg = cloneConfig(DEFAULT_CONFIG);
 a2Cfg.rabbit.evolutionMode = 'frozen';
@@ -216,16 +222,7 @@ const a2Res = SEEDS.map((s) => {
   totalTicks += r.ticksExecuted;
   return r;
 });
-summarize('A2: One-sided (Foxes Evolving, Rabbits Frozen)', a2Res, MAX_TICKS);
-
-const b2Cfg = cloneConfig(DEFAULT_CONFIG);
-b2Cfg.selectionOperator = 'roulette';
-const b2Res = SEEDS.map((s) => {
-  const r = runSingle(b2Cfg, s, MAX_TICKS);
-  totalTicks += r.ticksExecuted;
-  return r;
-});
-summarize('B2: Co-evolution (Both Evolving, Roulette)', b2Res, MAX_TICKS);
+summarize('A2: One-sided (Foxes Evolving, Rabbits Frozen) [TUNING SEEDS]', a2Res, MAX_TICKS);
 
 const elapsedSec = (performance.now() - t0) / 1000;
 console.log(
