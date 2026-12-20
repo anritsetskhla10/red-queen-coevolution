@@ -28,7 +28,7 @@ Key verified findings on the held-out `n = 50` evaluation seeds (see [`RESULTS.m
 - **High-Contrast Procedural 2D Renderer:** Animated red foxes (russet coat, white-tipped swaying bushy tail, black-tipped ears, 4 dark-socked paws), ivory-white bounding rabbits, distinct ripe vs regrowing berry bushes, hunt/flee cues, hover tooltips, energy bars, zoom/pan, and camera follow.
 - **Live GA View Event Log:** Zero-overhead event stream (allocates nothing when hidden) showing color-coded `selection`, `crossover` (7-gene parent bit strip), `mutation`, `birth`, and `death` events, plus **Pause on next selection** for live classroom explanations.
 - **Full Georgian & English Localization:** Defaults to Georgian (`ქართ`) using locally bundled `@fontsource/noto-sans-georgian` (no CDN) with a `ქართ / ENG` switcher persisted in `localStorage`.
-- **Headless Web Worker Experiments & CIAO Heatmap:** Paired-seed Experiments A (A1–A5), B (`k = 2, 3, 5` + Roulette gradient), and C (Steady-State vs Generational) with Fisher's exact test, Mann–Whitney U, Holm–Bonferroni correction, box plots, median curves, CIAO cross-generation heatmap, and CSV/JSON export.
+- **Headless Web Worker Experiments & CIAO Heatmap:** Paired-seed Experiments A (A1–A5), B (`k = 2, 3, 5` + Roulette gradient), C (Steady-State vs Generational), and D (Tournament `k = 3` vs Roulette in generational mode) with Fisher's exact test, Mann–Whitney U, Holm–Bonferroni correction, box plots, median curves, CIAO cross-generation heatmap, and CSV/JSON export.
 
 ---
 
@@ -99,7 +99,7 @@ npm run preview
 
 ### Option 1: In-Browser (Web Worker)
 1. Open the **ექსპერიმენტი / Experiments** tab.
-2. Choose **Exp A**, **Exp B**, or **Exp C** (defaults to `EVAL_SEEDS`: `Base Seed = 10001`, `Seeds = 50`, `Tick Limit = 20000`).
+2. Choose **Exp A**, **Exp B**, **Exp C**, or **Exp D** (defaults to `EVAL_SEEDS`: `Base Seed = 10001`, `Seeds = 50`, `Tick Limit = 20000`).
 3. Click **Run Experiment** and inspect the Holm-adjusted hypothesis tests, box plots, selection-pressure gradient chart, and median curves, or export CSV/JSON.
 4. During a live run (after ≥ 2,000 ticks), click **Run CIAO** to generate the cross-generation heatmap.
 
@@ -112,8 +112,11 @@ npx tsx scripts/tune.ts
 # 2. Regenerate pre-evolved A4/A5 pools from TUNING_SEEDS (1..30)
 npx tsx scripts/build-evolved-pool.ts
 
-# 3. Run full 50-seed held-out evaluation (10001..10050) + CIAO + reproducibility check
+# 3. Run full 50-seed held-out evaluation (10001..10050): Experiments A–D + CIAO + reproducibility check
 npx tsx scripts/run-experiments.ts
+
+# Or run a single part: --only=A | B | C | D | ciao | repro
+npx tsx scripts/run-experiments.ts --only=D
 ```
 
 Full results and verdicts are documented in [`RESULTS.md`](RESULTS.md) (English) and [`RESULTS.ka.md`](RESULTS.ka.md) (Georgian); all design and tuning decisions are logged in [`DECISIONS.md`](DECISIONS.md).
