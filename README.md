@@ -23,7 +23,7 @@ Key verified findings on the held-out `n = 50` evaluation seeds (see [`RESULTS.m
 
 ## Key Features
 
-- **Pure, Deterministic Simulation Engine (`src/sim/`):** Zero DOM/React imports; seeded `mulberry32` PRNG + Box–Muller Gaussian sampling guarantee bit-for-bit reproducibility across main thread, Web Worker, and CLI.
+- **Pure, Deterministic Simulation Engine (`src/sim/`):** Zero DOM/React imports; seeded `mulberry32` PRNG + Box–Muller Gaussian sampling make every run bit-for-bit reproducible within one JavaScript engine (same seed + config ⇒ identical results). Across engines (e.g. Node vs. a given Chrome version) results can differ slightly, because `Math.atan2`, `Math.sin`, etc. are not bit-exact across V8 versions; the canonical numbers in `RESULTS.md` come from the Node CLI (see `DECISIONS.md`, M12.3).
 - **Two GA Modes:** Continuous **Steady-State GA** and classic **Generational GA** (fixed epochs + top-2 elitism).
 - **High-Contrast Procedural 2D Renderer:** Animated red foxes (russet coat, white-tipped swaying bushy tail, black-tipped ears, 4 dark-socked paws), ivory-white bounding rabbits, distinct ripe vs regrowing berry bushes, hunt/flee cues, hover tooltips, energy bars, zoom/pan, and camera follow.
 - **Live GA View Event Log:** Zero-overhead event stream (allocates nothing when hidden) showing color-coded `selection`, `crossover` (7-gene parent bit strip), `mutation`, `birth`, and `death` events, plus **Pause on next selection** for live classroom explanations.
@@ -103,7 +103,9 @@ npm run preview
 3. Click **Run Experiment** and inspect the Holm-adjusted hypothesis tests, box plots, selection-pressure gradient chart, and median curves, or export CSV/JSON.
 4. During a live run (after ≥ 2,000 ticks), click **Run CIAO** to generate the cross-generation heatmap.
 
-### Option 2: Headless CLI (Exact Same Engine)
+> In-browser numbers can differ slightly from `RESULTS.md`, which is produced by the Node CLI below (e.g. Exp A2 extinctions: 30/50 in Chrome 156 vs. 29/50 in Node 24). Same code and seeds, different last-bit results from `Math.atan2` & co.; see `DECISIONS.md`, M12.3.
+
+### Option 2: Headless CLI (Canonical Results)
 
 ```bash
 # 1. Calibrate on TUNING_SEEDS (1..30 only; guarded against EVAL_SEEDS)
@@ -117,6 +119,17 @@ npx tsx scripts/run-experiments.ts
 
 # Or run a single part: --only=A | B | C | D | ciao | repro
 npx tsx scripts/run-experiments.ts --only=D
+```
+
+### Presentation Screenshots
+
+`scripts/screenshots.ts` drives the running dev server with Playwright and writes PNGs to `docs/screens/` (full window at 1920×1080, sidebar panels at 2× scale). Frames are reproducible for a given browser version: each shot is a fixed preset advanced to a fixed tick. Experiment panels (tables, box plots, tests) show the canonical Node results that `RESULTS.md` reports: the script computes them with the same call as `run-experiments.ts` and serves them to the real UI through a stubbed experiment worker. If Playwright's bundled Chromium is not installed, the script falls back to the installed Google Chrome.
+
+```bash
+npm run dev                                       # in a separate terminal
+npx tsx scripts/screenshots.ts --only=core        # main view, inspector, charts, GA log, CIAO (~1 min)
+npx tsx scripts/screenshots.ts --only=expA        # Experiment A box plots (~6 min)
+npx tsx scripts/screenshots.ts --only=expD        # Experiment D box plots (~2 min)
 ```
 
 Full results and verdicts are documented in [`RESULTS.md`](RESULTS.md) (English) and [`RESULTS.ka.md`](RESULTS.ka.md) (Georgian); all design and tuning decisions are logged in [`DECISIONS.md`](DECISIONS.md).
