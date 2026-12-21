@@ -156,7 +156,7 @@ async function captureCore(page: Page): Promise<void> {
   await settle(page);
   await shootPage(page, '03-genome-inspector');
 
-  // Charts after several Lotka–Volterra cycles.
+  // Charts after several predator–prey fluctuations.
   await preparePreset(page, 'default', 12000);
   await setTab(page, 'charts');
   await settle(page, 1200);

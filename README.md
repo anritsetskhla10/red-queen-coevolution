@@ -5,7 +5,7 @@ A 100% client-side scientific predator–prey co-evolution simulator (**Red Fox 
 > *"Now, here, you see, it takes all the running you can do, to keep in the same place."* — Lewis Carroll, *Through the Looking-Glass*
 
 ![Live Simulation Demo Placeholder](docs/demo-placeholder.gif)
-*(Placeholder: record a short 10–15 s GIF of Seed `606` at `4x` showing Lotka–Volterra oscillations, vision cones, and the live phase plot.)*
+*(Placeholder: record a short 10–15 s GIF of Seed `606` at `4x` showing lagged predator–prey fluctuations, vision cones, and the live phase plot.)*
 
 ---
 
