@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ActiveTab, useSimStore, useStrings } from '../store/simStore';
 import { AboutModal } from './AboutModal';
 import { ControlPanel } from './ControlPanel';
@@ -11,10 +12,15 @@ import { WorldCanvas } from './WorldCanvas';
 export function App() {
   useSimStore((s) => s.uiVersion);
   const t = useStrings();
+  const locale = useSimStore((s) => s.locale);
   const world = useSimStore((s) => s.world);
   const activeTab = useSimStore((s) => s.activeTab);
   const setActiveTab = useSimStore((s) => s.setActiveTab);
   const setShowAboutModal = useSimStore((s) => s.setShowAboutModal);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const tabs: readonly { id: ActiveTab; label: string }[] = [
     { id: 'controls', label: t.tabControls },
