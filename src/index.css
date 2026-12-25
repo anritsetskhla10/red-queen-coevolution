@@ -990,3 +990,50 @@ select {
   color: #fed7aa;
   border: 1px solid rgba(249, 115, 22, 0.5);
 }
+
+/* Phones and tablets: the canvas stays on top and the panels scroll below it. */
+@media (max-width: 1023px) {
+  .app-shell {
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .canvas-pane {
+    flex: 0 0 auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .hud-metrics {
+    justify-content: flex-start;
+  }
+
+  .canvas-wrapper {
+    aspect-ratio: 16 / 10;
+    max-height: 50vh;
+  }
+
+  /* The header already names the species with the same colours. */
+  .canvas-legend {
+    display: none;
+  }
+
+  .sidebar-pane {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* Columns follow the label length, so Georgian words do not break. */
+  .tab-bar {
+    grid-template-columns: repeat(5, auto);
+  }
+
+  .tab-btn {
+    padding: 10px 2px;
+    font-size: 10px;
+    word-break: normal;
+  }
+}
