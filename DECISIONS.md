@@ -1,6 +1,6 @@
 # Engineering & Scientific Decisions
 
-This document logs design choices, trade-offs, and parameter tuning rationale made autonomously during development.
+This document logs design choices, trade-offs, and parameter tuning rationale from development.
 
 ## M1: Project Scaffold & Tooling
 - **Styling**: Plain CSS with CSS custom properties (`src/index.css` + component stylesheets) instead of Tailwind. This gives predictable dark scientific aesthetics, zero PostCSS version churn, clean overrides for `uplot`, and fast builds.
